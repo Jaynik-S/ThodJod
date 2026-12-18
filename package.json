@@ -18,9 +18,10 @@
     "check": "tsc --noEmit",
     "test": "vitest run --exclude \"e2e/**\"",
     "e2e": "playwright test",
-    "build": "npm run check && vite build apps/web && esbuild apps/server/src/main.ts --bundle --platform=node --format=esm --target=node24 --external:fastify --external:@fastify/* --external:socket.io --external:pg --outfile=apps/server/dist/main.mjs",
+    "build": "npm run check && vite build apps/web && npm run build:server",
     "start": "node --env-file-if-exists=.env apps/server/dist/main.mjs",
-    "migrate": "tsx --env-file-if-exists=.env apps/server/src/migrate.ts"
+    "migrate": "tsx --env-file-if-exists=.env apps/server/src/migrate.ts",
+    "build:server": "esbuild apps/server/src/main.ts --bundle --platform=node --format=esm --target=node24 --external:fastify --external:@fastify/* --external:socket.io --external:pg --external:drizzle-orm --outfile=apps/server/dist/main.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

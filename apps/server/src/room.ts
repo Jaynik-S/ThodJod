@@ -1,0 +1,263 @@
+import { createHash, randomBytes, randomFillSync, randomUUID } from 'node:crypto'
+import {
+  startGame,
+  apply,
+  skip,
+  autoDraw,
+  removePlayer,
+  endGame,
+  validBoard,
+  type Game,
+} from '@thodjod/game-engine'
+import type { Command, RoomView, Timer } from '@thodjod/shared'
+
+const colors = [
+  '#efc68e',
+  '#eab2a2',
+  '#acc9e5',
+  '#a9d3bf',
+  '#d4bde5',
+  '#dfcd87',
+  '#e8b6cf',
+  '#a2d3d6',
+]
+const grace = 60_000
+export class Refused extends Error {}
+function requireRule(test: unknown, message: string): asserts test {
+  if (!test) throw new Refused(message)
+}
+export type Seat = {
+  id: string
+  name: string
+  color: string
+  digest: string
+  offline: number | null
+}
+export type Room = {
+  code: string
+  version: number
+  host: string
+  locked: boolean
+  players: Seat[]
+  timer: Timer
+  game: Game | null
+  deadline: number | null
+  history: RoomView['history']
+  recent: string[]
+  touched: number
+}
+export const hash = (token: string) => createHash('sha256').update(token).digest('hex')
+const seed = () => randomFillSync(new Uint32Array(156))
+export function newRoom(code: string, now: number): Room {
+  return {
+    code,
+    version: 0,
+    host: '',
+    locked: false,
+    players: [],
+    timer: { seconds: 60, mode: 'off' },
+    game: null,
+    deadline: null,
+    history: [],
+    recent: [],
+    touched: now,
+  }
+}
+function log(r: Room, at: number, text: string) {
+  r.history.push({ at, text })
+  if (r.history.length > 120) r.history.shift()
+}
+export function join(r: Room, name: string, now: number) {
+  requireRule(!r.game && !r.locked, 'This room is closed to new players.')
+  requireRule(r.players.length < 8, 'This table is full.')
+  requireRule(
+    !r.players.some((p) => p.name.toLowerCase() === name.toLowerCase()),
+    'That name is taken.',
+  )
+  const token = randomBytes(32).toString('hex')
+  const color = colors.find((c) => !r.players.some((p) => p.color === c))!
+  const seat: Seat = { name, color, id: randomUUID(), digest: hash(token), offline: null }
+  r.players.push(seat)
+  r.host ||= seat.id
+  log(r, now, name + ' joined')
+  return { seat, token }
+}
+function transfer(r: Room, now: number, id?: string) {
+  const next = r.players.find((p) => p.offline === null && (!id || p.id === id)) ?? r.players[0]
+  r.host = next?.id ?? ''
+  if (next) log(r, now, next.name + ' is now host')
+}
+function setTimer(r: Room, now: number) {
+  r.deadline = r.game?.active && r.timer.mode !== 'off' ? now + r.timer.seconds * 1000 : null
+}
+function updateGame(r: Room, g: Game, now: number, message?: string) {
+  const previous = r.game
+  if (message) log(r, now, message)
+  for (const place of g.placements.slice(previous?.placements.length ?? 0)) {
+    const player = r.players.find((p) => p.id === place.id)
+    if (player) log(r, now, player.name + ' placed #' + place.rank)
+  }
+  r.game = g
+  if (!g.active || previous?.turn !== g.turn) setTimer(r, now)
+  if (!g.active) log(r, now, 'Game over')
+}
+export function execute(r: Room, actor: string, c: Command, now: number) {
+  const p = r.players.find((p) => p.id === actor)
+  requireRule(p && p.offline === null, 'Seat unavailable.')
+  const key = actor + '/' + c.id
+  requireRule(!r.recent.includes(key), 'Command already received.')
+  requireRule(c.version === r.version, 'The table changed. Please try again.')
+  const a = c.action,
+    g = r.game
+  const host = () => requireRule(r.host === actor, 'Only the host can do that.')
+  switch (a.type) {
+    case 'leave':
+      if (g?.active) p.offline = now
+      else r.players = r.players.filter((s) => s !== p)
+      log(r, now, p.name + ' left')
+      if (r.host === actor) transfer(r, now)
+      break
+    case 'start':
+      host()
+      requireRule(!g && r.players.length >= 2, 'Need at least two players in the lobby.')
+      updateGame(
+        r,
+        startGame(
+          r.players.map((s) => s.id),
+          seed(),
+          now,
+        ),
+        now,
+        'Game started',
+      )
+      break
+    case 'lock':
+      host()
+      requireRule(!g, 'Already started.')
+      r.locked = a.locked
+      break
+    case 'timer':
+      host()
+      requireRule(!g || g.active, 'Game over.')
+      r.timer = a.timer
+      setTimer(r, now)
+      log(r, now, 'Timer updated')
+      break
+    case 'kick':
+    case 'transfer':
+    case 'remove': {
+      host()
+      const target = r.players.find((s) => s.id === a.id)
+      requireRule(target && target !== p, 'Choose another player.')
+      if (a.type === 'transfer') {
+        requireRule(target.offline === null, 'Player is offline.')
+        transfer(r, now, target.id)
+        break
+      }
+      if (a.type === 'kick') requireRule(!g, 'Already started.')
+      else {
+        requireRule(
+          g?.active && target.offline !== null && g.hands[target.id]?.length,
+          'Only disconnected, unfinished players can be removed.',
+        )
+        updateGame(r, removePlayer(g, target.id, seed(), now), now)
+      }
+      r.players = r.players.filter((s) => s !== target)
+      log(r, now, target.name + ' was removed')
+      break
+    }
+    case 'end':
+      host()
+      requireRule(g?.active && g.placements.length, 'A player must finish first.')
+      updateGame(r, endGame(g), now, 'Host ended the game')
+      break
+    default: {
+      requireRule(g?.active === actor, 'It is not your turn.')
+      const message = {
+        play: ' played a card',
+        meld: ' played a meld',
+        draw: ' drew a card',
+        move: '',
+        reset: '',
+        undo: '',
+      }[a.type]
+      let next: Game
+      try {
+        next = apply(g, actor, a, now)
+      } catch {
+        throw new Refused(
+          a.type === 'meld'
+            ? 'Play three cards forming one valid meld on a valid table.'
+            : 'That move is invalid. Check the table and try again.',
+        )
+      }
+      updateGame(r, next, now, message ? p.name + message : undefined)
+    }
+  }
+  r.recent.push(key)
+  if (r.recent.length > 128) r.recent.shift()
+}
+function skipAt(r: Room) {
+  const seat = r.players.find((p) => p.id === r.game?.active)
+  return seat?.offline != null ? Math.max(r.game!.startedAt, seat.offline) + grace : null
+}
+export function due(r: Room, now: number) {
+  const host = r.players.find((s) => s.id === r.host)
+  const hostDue =
+    host?.offline != null &&
+    host.offline + grace <= now &&
+    r.players.some((s) => s.offline === null)
+  const skipTime = skipAt(r)
+  const skipDue = skipTime !== null && skipTime <= now && r.players.some((s) => s.offline === null)
+  const drawDue =
+    skipTime === null && r.timer.mode === 'auto' && r.deadline !== null && r.deadline <= now
+  return { hostDue, skipDue, drawDue }
+}
+export function tick(r: Room, now: number) {
+  const d = due(r, now)
+  if (d.hostDue) transfer(r, now)
+  const g = r.game
+  if (g?.active && (d.skipDue || d.drawDue)) {
+    const name = r.players.find((s) => s.id === g.active)!.name
+    updateGame(
+      r,
+      d.skipDue ? skip(g, now) : autoDraw(g, now),
+      now,
+      name + (d.skipDue ? ' was skipped' : ' drew automatically'),
+    )
+  }
+  return d.hostDue || d.skipDue || d.drawDue
+}
+export function view(r: Room, me: string, now: number): RoomView {
+  const g = r.game
+  return {
+    code: r.code,
+    version: r.version,
+    me,
+    now,
+    host: r.host,
+    locked: r.locked,
+    timer: r.timer,
+    history: r.history,
+    players: r.players.map(({ id, name, color, offline }) => ({
+      id,
+      name,
+      color,
+      connected: offline === null,
+      count: g?.hands[id]?.length ?? 0,
+      rank: g?.placements.find((p) => p.id === id)?.rank ?? null,
+    })),
+    game: g && {
+      board: g.board,
+      hand: g.hands[me] ?? [],
+      active: g.active,
+      turn: g.turn,
+      canUndo: g.undo.length > 0,
+      dirty: g.undo.length > 0,
+      valid: validBoard(g.board),
+      pileCount: g.pile.length,
+      deadline: r.deadline,
+      skipAt: skipAt(r),
+    },
+  }
+}

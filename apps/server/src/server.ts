@@ -1,0 +1,150 @@
+import Fastify from 'fastify'
+import helmet from '@fastify/helmet'
+import { readFile, readdir } from 'node:fs/promises'
+import { Server } from 'socket.io'
+import {
+  commandSchema,
+  entrySchema,
+  type ClientEvents,
+  type ServerEvents,
+  type Result,
+} from '@thodjod/shared'
+import { Tables, type Peer } from './tables.js'
+import { Refused } from './room.js'
+import { store } from './store.js'
+
+export async function server(config: {
+  url: string
+  origin: string
+  ttl?: number
+  staticFiles?: boolean
+}) {
+  const app = Fastify({ logger: false })
+  const db = store(config.url)
+  const tables = new Tables(db, config.ttl)
+  await db.migrate()
+  await tables.restore()
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        upgradeInsecureRequests: null,
+      },
+    },
+  })
+  app.get('/healthz', async (_, res) => {
+    try {
+      await db.health()
+      return { ok: true }
+    } catch {
+      return res.code(503).send({ ok: false })
+    }
+  })
+  if (config.staticFiles) {
+    const root = 'apps/web/dist/'
+    // Register only the files emitted by this build. Requests never supply a disk path.
+    const assets = (await readdir(root + 'assets')).filter((file) => /\.(js|css)$/.test(file))
+    for (const file of ['index.html', 'spade.svg', ...assets.map((name) => 'assets/' + name)]) {
+      const body = await readFile(root + file)
+      const mime = file.endsWith('.js')
+        ? 'text/javascript'
+        : file.endsWith('.css')
+          ? 'text/css'
+          : file.endsWith('.svg')
+            ? 'image/svg+xml'
+            : 'text/html'
+      app.get(file === 'index.html' ? '/' : '/' + file, (_, res) =>
+        res
+          .header(
+            'Cache-Control',
+            file.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+          )
+          .type(mime + '; charset=utf-8')
+          .send(body),
+      )
+    }
+  }
+  const io = new Server<ClientEvents, ServerEvents>(app.server, {
+    serveClient: false,
+    maxHttpBufferSize: 4096,
+    transports: ['websocket'],
+    allowRequest: (req, done) => done(null, req.headers.origin === config.origin),
+  })
+  let closing = false
+  function fatal() {
+    // A failed write may have committed remotely. Recover from durable state
+    // before accepting more commands, including disconnect transitions.
+    if (closing) return
+    console.error('Persistence or invariant failure. Restart required.')
+    process.exitCode = 1
+    void close()
+  }
+  const interval = setInterval(() => {
+    void tables.sweep().catch(fatal)
+  }, 250)
+  io.on('connection', (socket) => {
+    const peer: Peer = {
+      live: () => socket.connected,
+      state: (value) => socket.emit('state', value),
+      out: (reason) => socket.emit('out', reason),
+    }
+    let busy = false,
+      windowStart = Date.now(),
+      requests = 0,
+      entries = 0
+    async function handle(reply: (r: Result) => void, enter: boolean, task: () => Promise<Result>) {
+      if (typeof reply !== 'function' || closing) return
+      if (Date.now() - windowStart >= 10000) {
+        windowStart = Date.now()
+        requests = entries = 0
+      }
+      if (++requests > 100 || (enter && ++entries > 8))
+        return reply({ ok: false, error: 'Slow down and retry in a moment.' })
+      if (busy) return reply({ ok: false, error: 'Wait for the previous action.' })
+      busy = true
+      try {
+        reply(await task())
+      } catch (e) {
+        if (e instanceof Refused) reply({ ok: false, error: e.message, expired: enter })
+        else {
+          reply({ ok: false, error: 'Table unavailable.' })
+          fatal()
+        }
+      } finally {
+        busy = false
+        if (!socket.connected && !closing) void tables.disconnect(peer).catch(fatal)
+      }
+    }
+    socket.on('enter', (data, reply) =>
+      handle(reply, true, async () => {
+        const result = entrySchema.safeParse(data)
+        if (!result.success) return { ok: false, error: 'Check your name and five-character code.' }
+        return { ok: true, ...(await tables.enter(peer, result.data)) }
+      }),
+    )
+    socket.on('command', (data, reply) =>
+      handle(reply, false, async () => {
+        const result = commandSchema.safeParse(data)
+        if (!result.success) return { ok: false, error: 'Invalid action.' }
+        await tables.command(peer, result.data)
+        return { ok: true }
+      }),
+    )
+    socket.on('disconnect', () => {
+      if (!busy && !closing) void tables.disconnect(peer).catch(fatal)
+    })
+  })
+  async function close() {
+    if (closing) return
+    closing = true
+    clearInterval(interval)
+    await io.close()
+    await tables.drain()
+    await app.close()
+    await db.close()
+  }
+  return { app, close }
+}

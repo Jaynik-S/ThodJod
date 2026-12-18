@@ -4,12 +4,11 @@
   "type": "module",
   "version": "1.0.0",
   "dependencies": {
-    "@thodjod/shared": "*",
-    "@thodjod/game-engine": "*",
-    "fastify": "^5",
-    "@fastify/static": "^9",
     "@fastify/helmet": "^13",
+    "@thodjod/game-engine": "*",
+    "@thodjod/shared": "*",
     "drizzle-orm": "^0.45",
+    "fastify": "^5",
     "pg": "^8",
     "socket.io": "^4.8"
   }
