@@ -64,6 +64,7 @@ export class Tables {
     }
   }
   private async advance(room: Room, now: number) {
+    if (!Object.values(due(room, now)).some(Boolean)) return room
     const next = structuredClone(room)
     if (tick(next, now)) {
       await this.commit(next)
@@ -143,7 +144,8 @@ export class Tables {
     const work = []
     for (const [code, r] of this.rooms) {
       if (this.scheduled.has(code)) continue
-      if (r.touched + this.ttl > now && !Object.values(due(r, now)).some(Boolean)) continue
+      const expires = r.touched + this.ttl <= now && r.players.every((s) => s.offline !== null)
+      if (!expires && !Object.values(due(r, now)).some(Boolean)) continue
       this.scheduled.add(code)
       work.push(
         this.serial(code, async () => {

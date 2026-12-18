@@ -112,8 +112,11 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
   const host = () => requireRule(r.host === actor, 'Only the host can do that.')
   switch (a.type) {
     case 'leave':
-      if (g?.active) p.offline = now
-      else r.players = r.players.filter((s) => s !== p)
+      if (g) {
+        p.offline = now
+        // Keep the final standings stable as viewers leave the results screen.
+        if (!g.active) p.digest = ''
+      } else r.players = r.players.filter((s) => s !== p)
       log(r, now, p.name + ' left')
       if (r.host === actor) transfer(r, now)
       break

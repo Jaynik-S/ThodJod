@@ -1,0 +1,1034 @@
+.root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  font-family: var(
+    --font-sans,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif
+  );
+  color: var(--ink, #402c24);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rootDragging,
+.rootDragging * {
+  cursor: grabbing !important;
+}
+
+/* ============================================================
+   Central Clay Table
+   ============================================================ */
+.tableArea {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: radial-gradient(
+    ellipse 80% 72% at 50% 42%,
+    #c59b7e 0%,
+    var(--clay, #bf9478) 52%,
+    #b2876e 100%
+  );
+  box-shadow:
+    inset 0 8px 18px rgba(56, 33, 21, 0.14),
+    inset 0 -8px 18px rgba(56, 33, 21, 0.12);
+  overflow: hidden;
+}
+
+.tableAreaOvertime::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--red, #b93424);
+  box-shadow: 0 0 12px rgba(185, 52, 36, 0.55);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.tableRail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  padding: 12px clamp(16px, 3.85vw, 56px) 6px;
+  position: relative;
+  z-index: 4;
+}
+
+.drawCluster {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.deckBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  padding: 1px;
+  filter: drop-shadow(0 2px 3px rgba(56, 33, 21, 0.24));
+  transition:
+    transform 140ms ease,
+    opacity 140ms ease;
+}
+
+.deckBtn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.deckBtn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.drawBtn {
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #faf2e6 0%, var(--cream, #f5ead9) 100%);
+  border: 1px solid rgba(64, 44, 36, 0.16);
+  box-shadow:
+    0 1px 2px rgba(56, 33, 21, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: var(--ink, #402c24);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition:
+    background 130ms ease,
+    transform 100ms ease,
+    opacity 140ms ease;
+}
+
+.drawBtn:not(:disabled):hover {
+  background: var(--paper, #fffaf1);
+}
+
+.drawBtn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.drawBtn:disabled {
+  opacity: 0.48;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.pileCount {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgba(64, 44, 36, 0.84);
+  white-space: nowrap;
+}
+
+/* Center Turn Heading & Timer */
+.turnCenter {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -44%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  max-width: min(46vw, 520px);
+  pointer-events: none;
+}
+
+.turnRule {
+  flex: none;
+  width: clamp(20px, 3.6vw, 54px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(64, 44, 36, 0.24));
+}
+
+.turnRuleRight {
+  background: linear-gradient(90deg, rgba(64, 44, 36, 0.24), transparent);
+}
+
+.turnStack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.turnTitle {
+  font-family: var(--font-serif, Georgia, 'Times New Roman', Times, serif);
+  font-size: clamp(19px, 1.8vw, 25px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink, #402c24);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.timerPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(245, 234, 217, 0.44);
+  border: 1px solid rgba(64, 44, 36, 0.18);
+  color: var(--ink, #402c24);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+
+.timerPillLow {
+  background: rgba(155, 65, 43, 0.18);
+  border-color: rgba(155, 65, 43, 0.48);
+  color: #5b1d10;
+}
+
+.timerPillOvertime {
+  background: var(--red, #b93424);
+  border-color: rgba(255, 250, 241, 0.4);
+  color: var(--paper, #fffaf1);
+  box-shadow:
+    0 0 0 3px rgba(185, 52, 36, 0.26),
+    0 3px 10px rgba(56, 20, 14, 0.3);
+  animation: overtimePulse 1.5s ease-in-out infinite;
+}
+
+.timerPillSkip {
+  background: rgba(64, 44, 36, 0.82);
+  border-color: rgba(255, 250, 241, 0.2);
+  color: var(--cream, #f5ead9);
+}
+
+@keyframes overtimePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(185, 52, 36, 0.25),
+      0 3px 10px rgba(56, 20, 14, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px rgba(185, 52, 36, 0.34),
+      0 4px 14px rgba(56, 20, 14, 0.34);
+  }
+}
+
+/* Right Table Tools (Undo, Reset turn) */
+.railTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.undoBtn {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink, #402c24);
+  white-space: nowrap;
+  transition:
+    background 130ms ease,
+    opacity 140ms ease;
+}
+
+.undoBtn:not(:disabled):hover {
+  background: rgba(245, 234, 217, 0.24);
+}
+
+.undoBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.resetBtn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(64, 44, 36, 0.26);
+  background: rgba(245, 234, 217, 0.14);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink, #402c24);
+  white-space: nowrap;
+  transition:
+    background 130ms ease,
+    border-color 130ms ease,
+    opacity 140ms ease;
+}
+
+.resetBtn:not(:disabled):hover {
+  background: rgba(245, 234, 217, 0.28);
+  border-color: rgba(64, 44, 36, 0.36);
+}
+
+.resetBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   Scrollable Scaled Board Area
+   ============================================================ */
+.boardScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 4px clamp(12px, 3vw, 40px) 16px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(64, 44, 36, 0.28) transparent;
+}
+
+.boardViewport {
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.boardScaler {
+  position: relative;
+  flex: none;
+}
+
+.board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1360px;
+  transform-origin: 0 0;
+  border-radius: 12px;
+}
+
+.boardPlaceActive {
+  cursor: crosshair;
+}
+
+/* ============================================================
+   Board Card Stacks
+   ============================================================ */
+.group {
+  position: absolute;
+  width: 70px;
+  border-radius: 7px;
+  box-shadow:
+    0 6px 14px rgba(54, 32, 20, 0.22),
+    0 2px 4px rgba(54, 32, 20, 0.14);
+  transition: box-shadow 140ms ease;
+}
+
+.groupInvalid {
+  box-shadow:
+    0 0 0 1.5px rgba(185, 52, 36, 0.46),
+    0 6px 14px rgba(54, 32, 20, 0.22);
+}
+
+.groupTarget {
+  box-shadow:
+    0 0 0 2.5px var(--accent, #9b412b),
+    0 8px 20px rgba(54, 32, 20, 0.28);
+  z-index: 8;
+}
+
+.invalidBadge {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--red, #b93424);
+  color: var(--paper, #fffaf1);
+  border: 1.5px solid var(--paper, #fffaf1);
+  box-shadow: 0 2px 5px rgba(45, 20, 14, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.insertionBar {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  height: 3.5px;
+  margin-top: -1.75px;
+  border-radius: 99px;
+  background: var(--accent, #9b412b);
+  box-shadow:
+    0 0 0 1.5px var(--paper, #fffaf1),
+    0 2px 6px rgba(64, 24, 16, 0.35);
+  pointer-events: none;
+  z-index: 25;
+}
+
+.insertionBar::before,
+.insertionBar::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent, #9b412b);
+  border: 1.5px solid var(--paper, #fffaf1);
+  transform: translateY(-50%);
+}
+
+.insertionBar::before {
+  left: -3px;
+}
+
+.insertionBar::after {
+  right: -3px;
+}
+
+/* Deliberate Prepend / Append Edge Caps in Click-Placement Mode */
+.edgeCap {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent, #9b412b);
+  color: var(--paper, #fffaf1);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: auto;
+  box-shadow: 0 2px 6px rgba(56, 22, 14, 0.32);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+  z-index: 22;
+}
+
+.edgeCapTop {
+  top: -11px;
+}
+
+.edgeCapBottom {
+  bottom: -11px;
+}
+
+.group:hover .edgeCap,
+.group:focus-within .edgeCap,
+.edgeCap:focus-visible {
+  opacity: 0.94;
+}
+
+.edgeCap:hover {
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+.boardCard {
+  position: absolute;
+  left: 0;
+  width: 70px;
+  height: 27px;
+  border-radius: 7px 7px 0 0;
+  color: var(--ink, #402c24);
+  touch-action: none;
+  isolation: isolate;
+  cursor: default;
+  display: block;
+}
+
+.boardCardInteractive {
+  cursor: grab;
+}
+
+.boardCard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -10px;
+  border-radius: 7px 7px 0 0;
+  z-index: -1;
+  background: linear-gradient(155deg, #fffdf8 0%, var(--paper, #fffaf1) 70%, #f8efe0 100%);
+  border: 1px solid rgba(64, 44, 36, 0.14);
+  border-bottom: 0;
+  box-shadow:
+    0 -1px 2px rgba(64, 44, 36, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.boardCardFirst::before {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.boardCardLast {
+  height: 94px;
+  border-radius: 7px;
+}
+
+.boardCardLast::before {
+  inset: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(64, 44, 36, 0.15);
+  box-shadow:
+    0 -1px 2px rgba(64, 44, 36, 0.08),
+    0 1.5px 0 #d9cbb6,
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.root .red,
+.floatingLayer .red,
+.floatingHandCard.red {
+  color: var(--red, #b93424);
+}
+
+.boardCardInteractive:hover::before,
+.boardCardInteractive:hover ~ .boardCard::before {
+  background: linear-gradient(155deg, #fffbf0 0%, #faebd4 100%);
+}
+
+.boardCardInteractive:hover::before {
+  border-color: rgba(155, 65, 43, 0.45);
+  box-shadow:
+    inset 0 2px 0 rgba(155, 65, 43, 0.65),
+    0 -1px 2px rgba(64, 44, 36, 0.1);
+}
+
+.boardCardSelected::before {
+  background: linear-gradient(155deg, #fff8ea 0%, #f7e4ca 100%) !important;
+  border-color: var(--accent, #9b412b) !important;
+}
+
+.boardCardSelectedFirst::before {
+  box-shadow:
+    inset 0 2.5px 0 var(--accent, #9b412b),
+    0 0 0 1px var(--accent, #9b412b) !important;
+}
+
+.boardCardGhostSource {
+  opacity: 0.22;
+}
+
+.boardCardGhostSource::before {
+  bottom: 0;
+}
+
+.boardCard:focus-visible {
+  outline: 2.5px solid var(--accent, #9b412b);
+  outline-offset: -2px;
+  z-index: 15;
+}
+
+.boardStrip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: Georgia, Cambria, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 18.5px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+}
+
+.boardStripSuit {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.boardBody {
+  position: absolute;
+  top: 27px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+/* ============================================================
+   Bottom Cream Hand Rail
+   ============================================================ */
+.handRail {
+  flex: none;
+  background: var(--cream, #f5ead9);
+  border-top: 1px solid rgba(64, 44, 36, 0.11);
+  padding: 10px clamp(16px, 3.85vw, 56px) 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  z-index: 5;
+}
+
+.handHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  position: relative;
+}
+
+.meBlock {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.avatar {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink, #402c24);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  flex: none;
+}
+
+.hostCrown {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--ink, #402c24);
+  color: var(--cream, #f5ead9);
+  border: 1.5px solid var(--cream, #f5ead9);
+  display: grid;
+  place-items: center;
+}
+
+.meText {
+  min-width: 0;
+}
+
+.meName {
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink, #402c24);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.youTag {
+  font-weight: 450;
+  color: rgba(64, 44, 36, 0.6);
+  margin-left: 4px;
+}
+
+.meMeta {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: rgba(64, 44, 36, 0.68);
+}
+
+/* Center Selection / Action Bar */
+.selectionBar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.selText {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent, #9b412b);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clearBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: rgba(155, 65, 43, 0.78);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.clearBtn:hover {
+  background: rgba(155, 65, 43, 0.12);
+  color: var(--accent, #9b412b);
+}
+
+.playMeldBtn {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 9px;
+  background: var(--accent, #9b412b);
+  color: var(--paper, #fffaf1);
+  font-size: 13.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(155, 65, 43, 0.28);
+  transition:
+    filter 120ms ease,
+    transform 100ms ease,
+    opacity 140ms ease;
+}
+
+.playMeldBtn:not(:disabled):hover {
+  filter: brightness(1.07);
+}
+
+.playMeldBtn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.playMeldBtn:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.splitActionBtn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--paper, #fffaf1);
+  border: 1px solid rgba(155, 65, 43, 0.34);
+  color: var(--accent, #9b412b);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 120ms ease;
+}
+
+.splitActionBtn:hover {
+  background: #fdf3e4;
+}
+
+/* Right Sort Controls */
+.sortCluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.sortLabel {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgba(64, 44, 36, 0.66);
+}
+
+.sortGroup {
+  display: inline-flex;
+  align-items: stretch;
+  height: 34px;
+  background: var(--paper, #fffaf1);
+  border: 1px solid rgba(64, 44, 36, 0.16);
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(64, 44, 36, 0.06);
+}
+
+.sortBtn {
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink, #402c24);
+  transition: background 120ms ease;
+}
+
+.sortBtn + .sortBtn {
+  border-left: 1px solid rgba(64, 44, 36, 0.14);
+}
+
+.sortBtn:hover {
+  background: rgba(191, 148, 120, 0.16);
+}
+
+/* ============================================================
+   Hand Card Row
+   ============================================================ */
+.handStage {
+  position: relative;
+  width: 100%;
+  height: clamp(118px, 14.5vw, 146px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  scrollbar-width: thin;
+}
+
+.handEmpty {
+  margin: auto;
+  font-size: 14px;
+  color: rgba(64, 44, 36, 0.6);
+  font-style: italic;
+}
+
+.handCard {
+  position: absolute;
+  bottom: 0;
+  border-radius: 8px;
+  background: linear-gradient(155deg, #fffdf8 0%, var(--paper, #fffaf1) 70%, #f8efe0 100%);
+  border: 1px solid rgba(64, 44, 36, 0.15);
+  box-shadow:
+    0 3px 8px rgba(64, 44, 36, 0.12),
+    0 1px 2px rgba(64, 44, 36, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: var(--ink, #402c24);
+  touch-action: none;
+  cursor: grab;
+  transition:
+    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 150ms ease,
+    border-color 140ms ease,
+    left 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.handCard:hover {
+  transform: translateY(-6px);
+  box-shadow:
+    0 8px 16px rgba(64, 44, 36, 0.16),
+    0 2px 4px rgba(64, 44, 36, 0.1);
+}
+
+.handCardSelected {
+  transform: translateY(-14px);
+  outline: 3px solid var(--accent, #9b412b);
+  box-shadow:
+    0 12px 22px rgba(64, 32, 20, 0.2),
+    0 2px 6px rgba(155, 65, 43, 0.18);
+}
+
+.handCard::after,
+.boardCardLast::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  border: 1px solid rgba(167, 122, 72, 0.17);
+  border-radius: 5px;
+}
+
+.handCardSelected .handCheckBadge {
+  z-index: 1;
+}
+.boardViewport {
+  justify-content: safe center;
+}
+
+.handCardSelected:hover {
+  transform: translateY(-16px);
+}
+
+.handCardGhostSource {
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.handCard:focus-visible {
+  outline: 2.5px solid var(--accent, #9b412b);
+  outline-offset: 2px;
+  z-index: 20 !important;
+}
+
+.handCheckBadge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent, #9b412b);
+  color: var(--paper, #fffaf1);
+  border: 2px solid var(--cream, #f5ead9);
+  box-shadow: 0 2px 5px rgba(64, 24, 16, 0.28);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.handReorderBar {
+  position: absolute;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--accent, #9b412b);
+  box-shadow: 0 0 0 1.5px var(--cream, #f5ead9);
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* ============================================================
+   Floating Drag Layer
+   ============================================================ */
+.floatingLayer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1000;
+  will-change: transform;
+  transform-origin: 0 0;
+  filter: drop-shadow(0 14px 18px rgba(45, 24, 15, 0.32));
+}
+
+.floatingGroup {
+  position: relative;
+  width: 70px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px var(--accent, #9b412b);
+}
+
+.floatingHandCard {
+  position: relative;
+  border-radius: 8px;
+  background: linear-gradient(155deg, #fffdf8 0%, var(--paper, #fffaf1) 70%, #f8efe0 100%);
+  border: 2px solid var(--accent, #9b412b);
+  color: var(--ink, #402c24);
+}
+
+/* ============================================================
+   Responsive Breakpoints (Desktop Reference First, Smaller Usable)
+   ============================================================ */
+@media (max-width: 980px) {
+  .turnRule {
+    display: none;
+  }
+
+  .turnCenter {
+    max-width: 42vw;
+  }
+
+  .sortLabel {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .tableRail {
+    flex-wrap: wrap;
+    min-height: auto;
+    padding: 8px 12px 6px;
+    gap: 8px;
+  }
+
+  .turnCenter {
+    position: static;
+    transform: none;
+    order: -1;
+    width: 100%;
+    max-width: 100%;
+    justify-content: center;
+  }
+
+  .turnTitle {
+    font-size: 18px;
+  }
+
+  .drawBtn,
+  .undoBtn,
+  .resetBtn {
+    height: 32px;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+
+  .handRail {
+    padding: 8px 12px 12px;
+    gap: 6px;
+  }
+
+  .handHeader {
+    flex-wrap: wrap;
+    min-height: auto;
+  }
+
+  .selectionBar {
+    position: static;
+    transform: none;
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .handStage {
+    height: 112px;
+    padding-top: 14px;
+  }
+
+  .handCardSelected {
+    transform: translateY(-10px);
+  }
+}

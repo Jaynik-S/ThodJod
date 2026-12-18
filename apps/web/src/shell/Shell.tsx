@@ -1,0 +1,270 @@
+import './global.css'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AlertCircle, WifiOff, X } from 'lucide-react'
+import type { Action, Entry, RoomView } from '@thodjod/shared'
+import {
+  FinalRankingOverlay,
+  HistoryDialog,
+  HowToPlayDialog,
+  MenuDrawer,
+  PlacementToast,
+} from './Dialogs'
+import { EntryView } from './EntryView'
+import { GameHeader } from './GameHeader'
+import { LobbyView } from './LobbyView'
+import styles from './Shell.module.css'
+
+type ActiveDialog = null | 'history' | 'menu' | 'rules'
+
+type PlacementNotice = {
+  id: string
+  name: string
+  color: string
+  rank: number
+  isMe: boolean
+  remainingCount: number
+}
+
+export function Shell({
+  room,
+  enter,
+  send,
+  pending,
+  connected,
+  error,
+  dismiss,
+  children,
+}: {
+  room: RoomView | null
+  enter: (request: Entry) => void
+  send: (action: Action) => void
+  pending: boolean
+  connected: boolean
+  error: string | null
+  dismiss: () => void
+  children: ReactNode
+}) {
+  const [dialog, setDialog] = useState<ActiveDialog>(null)
+  const [peekingBoard, setPeekingBoard] = useState(false)
+  const [placement, setPlacement] = useState<PlacementNotice | null>(null)
+
+  const rankTrackerRef = useRef<{
+    roomCode: string | null
+    inActiveGame: boolean
+    ranks: Map<string, number | null>
+  }>({
+    roomCode: null,
+    inActiveGame: false,
+    ranks: new Map(),
+  })
+
+  // Close dialogs with Escape
+  useEffect(() => {
+    if (!dialog) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setDialog(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [dialog])
+
+  // Close room-scoped drawers when leaving a room
+  useEffect(() => {
+    if (!room && (dialog === 'history' || dialog === 'menu')) {
+      setDialog(null)
+    }
+  }, [room, dialog])
+
+  // Reset board peek when game restarts or room changes
+  const gameEnded = room !== null && room.game !== null && room.game.active === null
+  useEffect(() => {
+    if (!gameEnded) {
+      setPeekingBoard(false)
+    }
+  }, [gameEnded, room?.code])
+
+  // Detect newly finished players midgame for brief placement popup
+  useEffect(() => {
+    const tracker = rankTrackerRef.current
+
+    if (!room || !room.game) {
+      tracker.roomCode = room?.code ?? null
+      tracker.inActiveGame = false
+      tracker.ranks = new Map()
+      setPlacement(null)
+      return
+    }
+
+    const activeGame = room.game.active !== null
+    const sameActiveSession = tracker.roomCode === room.code && tracker.inActiveGame
+
+    if (!activeGame) {
+      tracker.roomCode = room.code
+      tracker.inActiveGame = false
+      tracker.ranks = new Map(room.players.map((p) => [p.id, p.rank]))
+      setPlacement(null)
+      return
+    }
+
+    if (sameActiveSession) {
+      const newlyRanked = room.players
+        .filter((player) => player.rank !== null && tracker.ranks.get(player.id) === null)
+        .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+
+      const latest = newlyRanked[newlyRanked.length - 1]
+      if (latest && latest.rank !== null) {
+        const remainingCount = room.players.filter((player) => player.rank === null).length
+        setPlacement({
+          id: latest.id,
+          name: latest.name,
+          color: latest.color,
+          rank: latest.rank,
+          isMe: latest.id === room.me,
+          remainingCount,
+        })
+      }
+    }
+
+    tracker.roomCode = room.code
+    tracker.inActiveGame = true
+    tracker.ranks = new Map(room.players.map((p) => [p.id, p.rank]))
+  }, [room])
+
+  // Auto-dismiss brief placement popup
+  useEffect(() => {
+    if (!placement) return
+    const timer = window.setTimeout(() => setPlacement(null), 3600)
+    return () => window.clearTimeout(timer)
+  }, [placement])
+
+  if (!room) {
+    return (
+      <>
+        <EntryView
+          enter={enter}
+          pending={pending}
+          connected={connected}
+          error={error}
+          dismiss={dismiss}
+          onOpenRules={() => setDialog('rules')}
+        />
+        {dialog === 'rules' && <HowToPlayDialog onClose={() => setDialog(null)} />}
+      </>
+    )
+  }
+
+  const isHost = room.me === room.host
+
+  if (!room.game) {
+    return (
+      <>
+        <LobbyView
+          room={room}
+          isHost={isHost}
+          send={send}
+          pending={pending}
+          connected={connected}
+          error={error}
+          dismiss={dismiss}
+          onOpenHistory={() => setDialog('history')}
+          onOpenMenu={() => setDialog('menu')}
+          onOpenRules={() => setDialog('rules')}
+        />
+        {dialog === 'history' && <HistoryDialog room={room} onClose={() => setDialog(null)} />}
+        {dialog === 'menu' && (
+          <MenuDrawer
+            room={room}
+            isHost={isHost}
+            send={send}
+            pending={pending}
+            connected={connected}
+            onClose={() => setDialog(null)}
+            onOpenRules={() => setDialog('rules')}
+          />
+        )}
+        {dialog === 'rules' && <HowToPlayDialog onClose={() => setDialog(null)} />}
+      </>
+    )
+  }
+
+  return (
+    <div className={styles.gameShell}>
+      <GameHeader
+        room={room}
+        isHost={isHost}
+        onOpenHistory={() => setDialog('history')}
+        onOpenMenu={() => setDialog('menu')}
+      />
+
+      <div className={styles.stage}>
+        {pending && <div className={styles.pendingBar} aria-hidden="true" />}
+
+        {(!connected || error) && (
+          <div className={styles.bannerOverlay}>
+            {!connected && (
+              <div className={styles.statusToast} role="status">
+                <WifiOff size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+                <span className={styles.toastText}>Reconnecting to room {room.code}…</span>
+              </div>
+            )}
+            {error && (
+              <div className={styles.errorToast} role="alert">
+                <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+                <span className={styles.toastText}>{error}</span>
+                <button
+                  type="button"
+                  className={styles.dismissBtn}
+                  onClick={dismiss}
+                  aria-label="Dismiss error"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {children}
+
+        {placement && !gameEnded && (
+          <PlacementToast
+            playerName={placement.name}
+            playerColor={placement.color}
+            rank={placement.rank}
+            isMe={placement.isMe}
+            remainingCount={placement.remainingCount}
+            onDismiss={() => setPlacement(null)}
+          />
+        )}
+
+        {gameEnded && (
+          <FinalRankingOverlay
+            room={room}
+            send={send}
+            pending={pending}
+            connected={connected}
+            peeking={peekingBoard}
+            onSetPeeking={setPeekingBoard}
+          />
+        )}
+      </div>
+
+      {dialog === 'history' && <HistoryDialog room={room} onClose={() => setDialog(null)} />}
+      {dialog === 'menu' && (
+        <MenuDrawer
+          room={room}
+          isHost={isHost}
+          send={send}
+          pending={pending}
+          connected={connected}
+          onClose={() => setDialog(null)}
+          onOpenRules={() => setDialog('rules')}
+        />
+      )}
+      {dialog === 'rules' && <HowToPlayDialog onClose={() => setDialog(null)} />}
+    </div>
+  )
+}

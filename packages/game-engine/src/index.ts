@@ -20,7 +20,7 @@ import {
 } from './types.js'
 
 export type { Game, Placement }
-export { isMeld, validBoard }
+export { isMeld, validBoard, sortMeld }
 
 function assertFiniteNumber(value: number, message: string): void {
   if (!Number.isFinite(value)) {
