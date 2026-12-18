@@ -1,0 +1,269 @@
+import { test, expect, type Page, type Browser } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { Pool } from 'pg'
+import { join, newRoom, execute, type Room } from '../apps/server/src/room'
+import { store } from '../apps/server/src/store'
+
+const origin = 'http://127.0.0.1:39471'
+const schema = 'test_' + randomUUID().replaceAll('-', '')
+const url = new URL(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL!)
+if (!['localhost', '127.0.0.1'].includes(url.hostname))
+  throw new Error('Use a local PostgreSQL test database')
+const pool = new Pool({ connectionString: url.href })
+url.searchParams.set('options', '-c search_path=' + schema)
+const db = store(url.href)
+let proc: ChildProcess
+async function launch() {
+  proc = spawn(process.execPath, ['apps/server/dist/main.mjs'], {
+    env: {
+      ...process.env,
+      DATABASE_URL: url.href,
+      ORIGIN: origin,
+      PORT: '39471',
+      HOST: '127.0.0.1',
+      NODE_ENV: 'production',
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+    windowsHide: true,
+  })
+  await Promise.race([
+    once(proc.stdout!, 'data'),
+    once(proc, 'exit').then(() => {
+      throw new Error('Server exited')
+    }),
+  ])
+  expect((await fetch(origin + '/healthz')).ok).toBeTruthy()
+}
+async function stop() {
+  if (proc && proc.exitCode === null && proc.signalCode === null) {
+    const stopped = once(proc, 'exit')
+    proc.kill('SIGKILL')
+    await stopped
+  }
+}
+const saved = async (code: string) => (await db.load()).find((r) => r.code === code)!
+const card = (page: Page, id: number) => page.locator('[data-card="' + id + '"]')
+const board = (page: Page) => page.getByTestId('board')
+const draw = (page: Page) => page.getByRole('button', { name: /draw 1/i }).first()
+
+function fixture(code: string, crowded = false) {
+  const now = Date.now()
+  const r = newRoom(code, now)
+  const seats = ['Alex Morgan', 'Maya Chen', 'Leo Park', 'Sam Rivera']
+    .slice(0, crowded ? 4 : 2)
+    .map((n) => join(r, n, now))
+  const me = seats[0].seat.id
+  execute(r, me, { id: randomUUID(), version: 0, action: { type: 'start' } }, now)
+  const g = r.game!
+  g.active = me
+  g.board = [{ x: 170, y: 80, cards: [0, 1, 2, 3, 4] }]
+  if (crowded) {
+    g.board = [{ x: 490, y: 24, cards: Array.from({ length: 13 }, (_, i) => i + 13) }]
+    const columns = [38, 152, 261, 382, 609, 718, 831, 941, 1055, 1168, 1274]
+    for (let i = 0; i < 22; i++) {
+      const first = 52 + 13 * Math.floor(i / 4) + 3 * (i % 4)
+      g.board.push({
+        x: columns[i % 11] + (i >= 11 ? -9 : 0),
+        y: i < 11 ? 10 + ((i * 37) % 80) : 260 + ((i * 31) % 72),
+        cards: [first, first + 1, first + 2],
+      })
+    }
+  }
+  g.turnStart = structuredClone(g.board)
+  const used = new Set(g.board.flatMap((s) => s.cards))
+  const hand =
+    code === 'PLAYS'
+      ? [43, 44, 45]
+      : crowded
+        ? [0, 41, 29, 36, 2, 45, 37, 27, 9, 43, 31, 50]
+        : [54, 13, 14, 15, 29, 42, 8, 23, 33, 5, 19, 50]
+  hand.forEach((n) => used.add(n))
+  const left = Array.from({ length: 156 }, (_, i) => i).filter((n) => !used.has(n))
+  g.hands[me] = hand
+  for (const [i, p] of seats.slice(1).entries()) g.hands[p.seat.id] = left.splice(0, [8, 11, 6][i])
+  g.pile = left
+  r.version = 1
+  return { r, seats }
+}
+const split = fixture('SPLIT'),
+  crowd = fixture('CROWD', true)
+const finish = fixture('PLAYS', true)
+async function restore(browser: Browser, fixture: typeof split, seat = 0) {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await p.addInitScript((value) => localStorage.setItem('thodjod.seat', JSON.stringify(value)), {
+    type: 'resume',
+    code: fixture.r.code,
+    token: fixture.seats[seat].token,
+  })
+  await p.goto(origin)
+  await expect(board(p)).toBeVisible()
+  return p
+}
+test.beforeAll(async () => {
+  await pool.query('CREATE SCHEMA ' + schema)
+  await db.migrate()
+  await db.save(split.r)
+  await db.save(crowd.r)
+  await db.save(finish.r)
+  await launch()
+})
+test.afterAll(async () => {
+  await stop()
+  await db.close()
+  await pool.query('DROP SCHEMA ' + schema + ' CASCADE')
+  await pool.end()
+})
+test('two browsers create, join, draw privately, reload and switch turns', async ({
+  page,
+  browser,
+}) => {
+  const b = await browser.newPage()
+  await page.goto(origin)
+  await page.screenshot({ path: test.info().outputPath('entry.png') })
+  await page.locator('#entry-name').fill('Alex Morgan')
+  await page.getByRole('button', { name: 'Create room' }).click()
+  const start = page.getByRole('button', { name: /Start game/i })
+  await expect(start).toBeDisabled()
+  const code = await page.evaluate(() => JSON.parse(localStorage.getItem('thodjod.seat')!).code)
+  await b.goto(origin)
+  await b.getByRole('tab', { name: 'Join room' }).click()
+  await b.locator('#entry-name').fill('Maya Chen')
+  await b.locator('#entry-code').fill(code)
+  await b.getByRole('button', { name: 'Join room' }).click()
+  await expect(start).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('lobby.png') })
+  await start.click()
+  for (const p of [page, b]) await expect(p.locator('[data-card]')).toHaveCount(12)
+  const [a, next] = (await draw(page).isEnabled()) ? [page, b] : [b, page]
+  await draw(a).click()
+  await expect(a.locator('[data-card]')).toHaveCount(13)
+  await expect(draw(next)).toBeEnabled()
+  const ids = async (p: Page) =>
+    p
+      .locator('[data-card]')
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-card')).sort())
+  const before = await ids(a)
+  expect((await ids(next)).filter((id) => before.includes(id))).toEqual([])
+  await a.reload()
+  await expect(a.locator('[data-card]')).toHaveCount(13)
+  expect(await ids(a)).toEqual(before)
+  await draw(next).click()
+  await expect(draw(a)).toBeEnabled()
+  await b.getByRole('button', { name: 'Table menu' }).click()
+  await b.getByRole('button', { name: 'Leave room' }).click()
+  await b.getByRole('tab', { name: 'Join room' }).click()
+  await b.locator('#entry-name').fill('Maya Chen')
+  await b.locator('#entry-code').fill(code)
+  await b.getByRole('button', { name: 'Join room' }).click()
+  await expect(b.locator('[data-card]')).toHaveCount(13)
+  await b.close()
+})
+test('split, rejoin, reset and recover draft after a process crash, then play the physical duplicate', async ({
+  browser,
+}) => {
+  const page = await restore(browser, split)
+  const other = await restore(browser, split, 1)
+  const game = async () => (await saved('SPLIT')).game!
+  async function separate() {
+    const rect = await board(page).boundingBox()
+    await card(page, 2).hover({ position: { x: 30, y: 10 } })
+    await page.mouse.down()
+    await page.mouse.move(rect!.x + 540, rect!.y + 165, { steps: 12 })
+    await page.mouse.up()
+    await expect
+      .poll(async () => (await game()).board.map((g) => g.cards))
+      .toEqual([
+        [0, 1],
+        [2, 3, 4],
+      ])
+    await expect(draw(page)).toBeDisabled()
+  }
+  await separate()
+  await card(page, 2).click({ position: { x: 26, y: 9 } })
+  await card(page, 1).click({ position: { x: 26, y: 60 } })
+  await expect(draw(page)).toBeEnabled()
+  expect((await game()).board.map((g) => g.cards)).toEqual([[0, 1, 2, 3, 4]])
+  await separate()
+  await page.getByRole('button', { name: /reset turn/i }).click()
+  await expect(draw(page)).toBeEnabled()
+  expect((await game()).board).toEqual(split.r.game!.board)
+  await separate()
+  const draft = await game()
+  await stop()
+  await launch()
+  await page.reload()
+  await other.reload()
+  await expect(card(page, 54)).toBeVisible()
+  await expect(board(other)).toBeVisible()
+  expect(await game()).toEqual(draft)
+  await card(page, 54).click()
+  await card(page, 1).click({ position: { x: 30, y: 60 } })
+  await expect(draw(other)).toBeEnabled()
+  const result = await game()
+  expect(result.board.map((g) => g.cards)).toEqual([
+    [0, 1, 54],
+    [2, 3, 4],
+  ])
+  expect(result.turn).toBe(draft.turn + 1)
+  await draw(other).click()
+  await expect(draw(page)).toBeEnabled()
+  for (const id of [15, 13, 14]) await card(page, id).click()
+  await page.getByRole('button', { name: /^play/i }).click()
+  await expect(draw(other)).toBeEnabled()
+  const after = await game()
+  expect(after.board.slice(0, 2)).toEqual(result.board)
+  expect(after.board[2].cards).toEqual([13, 14, 15])
+  await page.close()
+  await other.close()
+})
+test('crowded 23-stack table with a full run', async ({ browser }) => {
+  const page = await restore(browser, crowd)
+  const opponents = await Promise.all([1, 2, 3].map((i) => restore(browser, crowd, i)))
+  await expect(board(page).locator('[data-card]')).toHaveCount(79)
+  await card(page, 45).click()
+  await expect(card(page, 45)).toHaveAttribute('aria-pressed', 'true')
+  expect(await card(page, 45).evaluate((el) => getComputedStyle(el).color)).not.toEqual(
+    await card(page, 0).evaluate((el) => getComputedStyle(el).color),
+  )
+  await page.screenshot({ path: test.info().outputPath('table.png'), animations: 'disabled' })
+  await card(page, 45).click()
+  await card(page, 2 + 52).click({ position: { x: 24, y: 60 } })
+  await board(page).click({ position: { x: 477, y: 195 } })
+  await expect(draw(page)).toBeDisabled()
+  await expect.poll(async () => (await saved('CROWD')).game!.board.length).toBe(24)
+  await page.getByRole('button', { name: 'Host controls' }).click()
+  await page.getByRole('radio', { name: /Auto/ }).click()
+  await page.locator('#timer-seconds-input').fill('5')
+  await page.getByRole('button', { name: 'Apply timer' }).click()
+  await page.keyboard.press('Escape')
+  await expect(opponents[0].getByRole('timer')).toBeVisible()
+  await expect.poll(async () => (await saved('CROWD')).game!.turn, { timeout: 9500 }).toBe(2)
+  const after = (await saved('CROWD')).game!
+  expect(after.board).toEqual(crowd.r.game!.board)
+  expect(after.hands[crowd.r.host]).toHaveLength(13)
+  await Promise.all(opponents.map((p) => p.close()))
+  await page.close()
+})
+test('a finisher stays at the table and the host can end after first place', async ({
+  browser,
+}) => {
+  const page = await restore(browser, finish)
+  const other = await restore(browser, finish, 1)
+  const menu = page.getByRole('button', { name: 'Host controls' })
+  const end = page.getByRole('button', { name: 'End game' })
+  await menu.click()
+  await expect(end).toBeDisabled()
+  await page.keyboard.press('Escape')
+  for (const id of [43, 44, 45]) await card(page, id).click()
+  await page.getByRole('button', { name: /^play/i }).click()
+  await expect(page.getByText('You finished 1st')).toBeVisible()
+  await expect(draw(other)).toBeEnabled()
+  await menu.click()
+  await end.click()
+  for (const viewer of [page, other])
+    await expect(viewer.getByText('Final standings', { exact: true })).toBeVisible()
+  await page.close()
+  await other.close()
+})
