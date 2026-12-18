@@ -1,0 +1,16 @@
+{
+  "name": "@thodjod/server",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "@thodjod/shared": "*",
+    "@thodjod/game-engine": "*",
+    "fastify": "^5",
+    "@fastify/static": "^9",
+    "@fastify/helmet": "^13",
+    "drizzle-orm": "^0.45",
+    "pg": "^8",
+    "socket.io": "^4.8"
+  }
+}

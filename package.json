@@ -1,0 +1,41 @@
+{
+  "name": "@thodjod/root",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {},
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "tsx watch --env-file-if-exists=.env apps/server/src/main.ts",
+    "dev:web": "vite apps/web",
+    "check": "tsc --noEmit",
+    "test": "vitest run --exclude \"e2e/**\"",
+    "e2e": "playwright test",
+    "build": "npm run check && vite build apps/web && esbuild apps/server/src/main.ts --bundle --platform=node --format=esm --target=node24 --external:fastify --external:@fastify/* --external:socket.io --external:pg --outfile=apps/server/dist/main.mjs",
+    "start": "node --env-file-if-exists=.env apps/server/dist/main.mjs",
+    "migrate": "tsx --env-file-if-exists=.env apps/server/src/migrate.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "concurrently": "^9",
+    "esbuild": "^0.27",
+    "fast-check": "^4",
+    "tsx": "^4",
+    "typescript": "^5.9",
+    "vite": "^7",
+    "vitest": "^4",
+    "prettier": "^3"
+  }
+}

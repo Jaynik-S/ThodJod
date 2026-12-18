@@ -1,0 +1,10 @@
+{
+  "name": "@thodjod/shared",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "zod": "^4"
+  },
+  "exports": "./src/index.ts"
+}

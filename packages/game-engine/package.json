@@ -1,0 +1,10 @@
+{
+  "name": "@thodjod/game-engine",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "@thodjod/shared": "*"
+  },
+  "exports": "./src/index.ts"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@thodjod/web",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "@thodjod/shared": "*",
+    "@thodjod/game-engine": "*",
+    "react": "^19",
+    "react-dom": "^19",
+    "lucide-react": "^0.577",
+    "socket.io-client": "^4.8"
+  }
+}
