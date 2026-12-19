@@ -1,14 +1,10 @@
 import './global.css'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, WifiOff, X } from 'lucide-react'
 import type { Action, Entry, RoomView } from '@thodjod/shared'
-import {
-  FinalRankingOverlay,
-  HistoryDialog,
-  HowToPlayDialog,
-  MenuDrawer,
-  PlacementToast,
-} from './Dialogs'
+import { FinalRankingOverlay, HowToPlayDialog, MenuDrawer, PlacementToast } from './Dialogs'
+import { HistoryDialog } from './HistoryDialog'
+import { Table } from '../table/Table'
 import { EntryView } from './EntryView'
 import { GameHeader } from './GameHeader'
 import { LobbyView } from './LobbyView'
@@ -33,7 +29,7 @@ export function Shell({
   connected,
   error,
   dismiss,
-  children,
+  clockOffset,
 }: {
   room: RoomView | null
   enter: (request: Entry) => void
@@ -42,11 +38,24 @@ export function Shell({
   connected: boolean
   error: string | null
   dismiss: () => void
-  children: ReactNode
+  clockOffset: number
 }) {
   const [dialog, setDialog] = useState<ActiveDialog>(null)
   const [peekingBoard, setPeekingBoard] = useState(false)
   const [placement, setPlacement] = useState<PlacementNotice | null>(null)
+
+  const [location, setLocation] = useState<{ cards: number[]; message: string } | null>(null)
+  useEffect(() => {
+    if (!location) return
+    const timer = window.setTimeout(() => setLocation(null), 3500)
+    return () => window.clearTimeout(timer)
+  }, [location])
+  useEffect(() => setLocation(null), [room?.code])
+  function locate(cards: number[], message: string) {
+    setDialog(null)
+    if (room?.game?.active === null) setPeekingBoard(true)
+    setLocation({ cards, message })
+  }
 
   const rankTrackerRef = useRef<{
     roomCode: string | null
@@ -173,7 +182,9 @@ export function Shell({
           onOpenMenu={() => setDialog('menu')}
           onOpenRules={() => setDialog('rules')}
         />
-        {dialog === 'history' && <HistoryDialog room={room} onClose={() => setDialog(null)} />}
+        {dialog === 'history' && (
+          <HistoryDialog room={room} onLocate={locate} onClose={() => setDialog(null)} />
+        )}
         {dialog === 'menu' && (
           <MenuDrawer
             room={room}
@@ -227,7 +238,13 @@ export function Shell({
           </div>
         )}
 
-        {children}
+        <Table
+          room={room}
+          send={send}
+          pending={pending || !connected}
+          clockOffset={clockOffset}
+          location={location}
+        />
 
         {placement && !gameEnded && (
           <PlacementToast
@@ -252,7 +269,9 @@ export function Shell({
         )}
       </div>
 
-      {dialog === 'history' && <HistoryDialog room={room} onClose={() => setDialog(null)} />}
+      {dialog === 'history' && (
+        <HistoryDialog room={room} onLocate={locate} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'menu' && (
         <MenuDrawer
           room={room}

@@ -97,7 +97,7 @@ export function formatDuration(seconds: number): string {
 
 export function formatTimerSummary(timer: Timer): string {
   if (timer.mode === 'off') return 'Timer off'
-  const label = timer.mode === 'display' ? 'display' : timer.mode === 'warning' ? 'warning' : 'auto'
+  const label = timer.mode === 'grace' ? 'grace' : 'auto draw'
   return `${formatDuration(timer.seconds)} · ${label}`
 }
 

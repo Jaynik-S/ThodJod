@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Crown, History, SlidersHorizontal, WifiOff } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
 import { MiniCardsIcon, SpadeCrest } from './BrandMark'
@@ -14,6 +14,7 @@ type GameHeaderProps = {
 
 export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHeaderProps) {
   const [copied, setCopied] = useState(false)
+  const activeItemRef = useRef<HTMLLIElement | null>(null)
 
   useEffect(() => {
     if (!copied) return
@@ -21,9 +22,25 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
     return () => window.clearTimeout(timer)
   }, [copied])
 
+  const me = room.players.find((player) => player.id === room.me) ?? null
   const opponents = room.players.filter((player) => player.id !== room.me)
-  const compact = opponents.length >= 5
   const activeId = room.game?.active ?? null
+  const isMyTurn = activeId !== null && activeId === room.me
+  const hasActiveTurn = activeId !== null
+  const compact = opponents.length + (isMyTurn ? 1 : 0) >= 5
+
+  useEffect(() => {
+    const el = activeItemRef.current
+    if (!el || typeof el.scrollIntoView !== 'function') return
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({
+      behavior: reduced ? 'auto' : 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    })
+  }, [activeId])
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(room.code)
@@ -31,7 +48,7 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
   }
 
   return (
-    <header className={styles.header}>
+    <header className={`${styles.header} ${isMyTurn ? styles.headerOwnTurn : ''}`}>
       <div className={styles.left}>
         <div className={styles.brand}>
           <SpadeCrest size={30} />
@@ -53,8 +70,44 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
         </span>
       </div>
 
-      <div className={styles.opponentsWrap} aria-label="Opponents">
+      <div className={styles.opponentsWrap} aria-label="Players">
         <ul className={`${styles.opponents} ${compact ? styles.opponentsCompact : ''}`}>
+          {isMyTurn && me && (
+            <li
+              ref={activeItemRef}
+              className={`${styles.opponent} ${styles.opponentOwnActive}`}
+              aria-current="step"
+              aria-label={`${me.name}, your turn, ${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
+              title={`${me.name} · Your turn · ${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
+            >
+              <span
+                className={styles.avatar}
+                style={{
+                  backgroundColor: me.color,
+                  color: contrastInk(me.color),
+                }}
+                aria-hidden="true"
+              >
+                {initial(me.name)}
+              </span>
+
+              <div className={styles.meta}>
+                <div className={styles.nameRow}>
+                  <span className={styles.name}>{me.name}</span>
+                  <span className={`${styles.turnBadge} ${styles.turnBadgeOwn}`} aria-hidden="true">
+                    Your turn
+                  </span>
+                </div>
+                <span className={styles.sub}>
+                  <MiniCardsIcon size={compact ? 11 : 12} />
+                  <span>
+                    {compact ? me.count : `${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
+                  </span>
+                </span>
+              </div>
+            </li>
+          )}
+
           {opponents.map((player) => {
             const isActive = activeId === player.id
             const isOffline = !player.connected
@@ -70,9 +123,10 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
             return (
               <li
                 key={player.id}
+                ref={isActive ? activeItemRef : undefined}
                 className={[
                   styles.opponent,
-                  isActive ? styles.opponentActive : '',
+                  isActive ? styles.opponentActive : hasActiveTurn ? styles.opponentWaiting : '',
                   isOffline ? styles.opponentOffline : '',
                 ]
                   .filter(Boolean)
@@ -97,7 +151,7 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
                     <span className={styles.name}>{player.name}</span>
                     {isActive && (
                       <span className={styles.turnBadge} aria-hidden="true">
-                        {compact ? '▸' : 'Turn'}
+                        Turn
                       </span>
                     )}
                   </div>

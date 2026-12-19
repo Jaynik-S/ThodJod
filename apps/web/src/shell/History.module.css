@@ -1,0 +1,193 @@
+.sectionHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hint {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.entryItem {
+  border-bottom: 1px solid var(--line-subtle);
+  padding: 5px 0;
+}
+
+.entryItem:last-child {
+  border-bottom: 0;
+}
+
+.entryBtn {
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid transparent;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.entryBtn:hover {
+  background: var(--cream);
+  border-color: var(--line-subtle);
+}
+
+.entryBtn:active {
+  background: #ede0cc;
+}
+
+.entryBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  background: var(--cream);
+}
+
+.entryTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+}
+
+.entryMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.cardChips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.cardChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #fffdf8;
+  border: 1px solid var(--line-subtle);
+  box-shadow: 0 1px 0 rgba(64, 44, 36, 0.08);
+  font-family: var(--font-serif);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.cardChipRed {
+  color: var(--red);
+}
+
+.locateCue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.locateCueChanged {
+  color: #8c5a18;
+}
+
+.locateCueMissing {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+/* ============================================================
+   Board Card Locate Highlight
+   Applied directly to Table .boardCard buttons (both 27px-high
+   exposed strips and 94px-high bottom cards). Uses ::before for
+   sunlit gold fill and ::after (z-index: 3, inset: 0) for a full
+   4-sided frame that never overlaps the card stacked below it.
+   ============================================================ */
+.located.located {
+  box-shadow:
+    0 0 0 2.5px rgba(255, 244, 210, 0.96),
+    0 0 14px 4px rgba(224, 148, 34, 0.78);
+  animation: locateGlow 0.95s ease-in-out infinite;
+}
+
+.located.located::before {
+  background: linear-gradient(155deg, #fff7d9 0%, #ffe49c 60%, #f7cf6a 100%) !important;
+  border-color: var(--accent, #9b412b) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 -1px 2px rgba(64, 44, 36, 0.14) !important;
+}
+
+.located.located::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2.5px solid var(--accent, #9b412b);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 250, 241, 0.92),
+    inset 0 0 10px rgba(217, 138, 28, 0.32);
+  pointer-events: none;
+  z-index: 3;
+  animation: locateRing 0.95s ease-in-out infinite;
+}
+
+@keyframes locateGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(255, 244, 210, 0.9),
+      0 0 10px 2px rgba(224, 148, 34, 0.58);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(255, 247, 218, 1),
+      0 0 20px 6px rgba(224, 148, 34, 0.92);
+  }
+}
+
+@keyframes locateRing {
+  0%,
+  100% {
+    border-color: var(--accent, #9b412b);
+  }
+  50% {
+    border-color: #c24b2d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entryBtn {
+    transition: none;
+  }
+
+  .located.located {
+    animation: none;
+    box-shadow:
+      0 0 0 3px rgba(255, 244, 210, 0.96),
+      0 0 14px 3px rgba(209, 132, 24, 0.72);
+  }
+
+  .located.located::after {
+    animation: none;
+  }
+}

@@ -477,6 +477,8 @@ export function computeHandReorderIndex(
   return Math.max(0, Math.min(count - 1, raw))
 }
 
+export const LOW_TIME_THRESHOLD_MS = 10_000
+
 export function formatDuration(ms: number, mode: 'countdown' | 'elapsed'): string {
   const safeMs = Math.max(0, ms)
   const totalSec = mode === 'countdown' ? Math.ceil(safeMs / 1000) : Math.floor(safeMs / 1000)
@@ -485,12 +487,21 @@ export function formatDuration(ms: number, mode: 'countdown' | 'elapsed'): strin
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
+export function isTimerTicking(game: RoomView['game'], timer: RoomView['timer']): boolean {
+  if (!game || game.active === null) return false
+  return (timer.mode !== 'off' && game.deadline !== null) || game.skipAt !== null
+}
+
 export interface TimerDisplayState {
   readonly visible: boolean
+  readonly mode: RoomView['timer']['mode']
   readonly remainingMs: number
   readonly overtimeMs: number
+  readonly isLowTime: boolean
   readonly isOvertime: boolean
+  readonly shouldPulse: boolean
   readonly strongWarning: boolean
+  readonly hostSkipReady: boolean
   readonly level: 'normal' | 'low' | 'overtime'
   readonly label: string
   readonly skipRemainingMs: number | null
@@ -511,13 +522,19 @@ export function computeTimerState(
         : `Skipping in ${formatDuration(skipRemainingMs, 'countdown')}`
       : null
 
-  if (game.active === null || timer.mode === 'off' || game.deadline === null) {
+  // A disconnected seat has a separate skip deadline and won't auto-draw.
+  const offlineAuto = timer.mode === 'auto' && skipRemainingMs !== null
+  if (game.active === null || timer.mode === 'off' || game.deadline === null || offlineAuto) {
     return {
       visible: skipLabel !== null,
+      mode: timer.mode,
       remainingMs: 0,
       overtimeMs: 0,
+      isLowTime: false,
       isOvertime: false,
+      shouldPulse: false,
       strongWarning: false,
+      hostSkipReady: false,
       level: 'normal',
       label: '',
       skipRemainingMs,
@@ -528,22 +545,19 @@ export function computeTimerState(
   const remainingMs = game.deadline - nowMs
   const isOvertime = remainingMs <= 0
   const overtimeMs = isOvertime ? Math.abs(remainingMs) : 0
-  const level: TimerDisplayState['level'] = isOvertime
-    ? 'overtime'
-    : remainingMs <= 10_000
-      ? 'low'
-      : 'normal'
-  const strongWarning = isOvertime && (timer.mode === 'warning' || timer.mode === 'auto')
+  const isLowTime = !isOvertime && remainingMs <= LOW_TIME_THRESHOLD_MS
+  const level: TimerDisplayState['level'] = isOvertime ? 'overtime' : isLowTime ? 'low' : 'normal'
+  const shouldPulse = isLowTime || isOvertime
+  const strongWarning = isOvertime
+  const hostSkipReady = isOvertime && timer.mode === 'grace'
 
   let label: string
   if (isOvertime) {
     if (timer.mode === 'auto') {
       label =
         overtimeMs >= 1000 ? `Auto-draw +${formatDuration(overtimeMs, 'elapsed')}` : 'Auto-drawing…'
-    } else if (timer.mode === 'warning') {
-      label = `Overtime +${formatDuration(overtimeMs, 'elapsed')}`
     } else {
-      label = `0:00 (+${formatDuration(overtimeMs, 'elapsed')})`
+      label = `Overtime +${formatDuration(overtimeMs, 'elapsed')}`
     }
   } else {
     label = formatDuration(remainingMs, 'countdown')
@@ -551,15 +565,33 @@ export function computeTimerState(
 
   return {
     visible: true,
+    mode: timer.mode,
     remainingMs,
     overtimeMs,
+    isLowTime,
     isOvertime,
+    shouldPulse,
     strongWarning,
+    hostSkipReady,
     level,
     label,
     skipRemainingMs,
     skipLabel,
   }
+}
+
+export function canHostSkipTurn(
+  room: RoomView,
+  timerState: TimerDisplayState,
+  pending: boolean,
+): boolean {
+  return (
+    room.game !== null &&
+    room.game.active !== null &&
+    room.me === room.host &&
+    timerState.hostSkipReady &&
+    !pending
+  )
 }
 
 export interface ControlsState {

@@ -6,7 +6,9 @@ import {
   BOARD_WIDTH,
   CARD_HEIGHT,
   CARD_STEP,
+  LOW_TIME_THRESHOLD_MS,
   MAX_BOARD_X,
+  canHostSkipTurn,
   clampBoardPosition,
   clientToBoard,
   computeBoardLogicalHeight,
@@ -20,6 +22,7 @@ import {
   getControlsState,
   groupHeight,
   insertionLineY,
+  isTimerTicking,
   reorderHand,
   resolveBoardDragDrop,
   resolveHandPlayDrop,
@@ -405,51 +408,196 @@ describe('ThodJod table interaction logic', () => {
     })
   })
 
-  describe('timer, overtime warning, skipAt, and control enablement', () => {
-    it('computes countdown, low time, strong overtime warnings, and disconnect skipAt using clockOffset', () => {
+  describe('timer, grace overtime, host skip, auto expiry, skipAt, and control enablement', () => {
+    it('computes grace countdown, low-time pulse threshold, and indefinite overtime', () => {
       const room = makeRoomView({
-        timer: { seconds: 30, mode: 'warning' },
+        timer: { seconds: 30, mode: 'grace' },
         game: { deadline: 50_000, skipAt: null },
       })
 
       // Normal countdown (25s left)
       const normal = computeTimerState(room.game!, room.timer, 25_000)
       expect(normal.visible).toBe(true)
+      expect(normal.mode).toBe('grace')
       expect(normal.level).toBe('normal')
+      expect(normal.isLowTime).toBe(false)
+      expect(normal.isOvertime).toBe(false)
+      expect(normal.shouldPulse).toBe(false)
       expect(normal.strongWarning).toBe(false)
+      expect(normal.hostSkipReady).toBe(false)
       expect(normal.label).toBe('0:25')
 
-      // Low time (8s left)
-      const low = computeTimerState(room.game!, room.timer, 42_000)
-      expect(low.level).toBe('low')
-      expect(low.strongWarning).toBe(false)
-      expect(low.label).toBe('0:08')
+      // Just above low-time boundary (10,001ms left) -> still normal
+      const aboveLow = computeTimerState(room.game!, room.timer, 50_000 - LOW_TIME_THRESHOLD_MS - 1)
+      expect(aboveLow.level).toBe('normal')
+      expect(aboveLow.shouldPulse).toBe(false)
 
-      // Overtime (+12s past deadline) -> strong nonblocking warning in warning mode
-      const overtime = computeTimerState(room.game!, room.timer, 62_000)
-      expect(overtime.isOvertime).toBe(true)
-      expect(overtime.strongWarning).toBe(true)
-      expect(overtime.level).toBe('overtime')
-      expect(overtime.label).toBe('Overtime +0:12')
+      // Exactly at low-time boundary (10,000ms left) -> pulses timer & active draw
+      const atLow = computeTimerState(room.game!, room.timer, 50_000 - LOW_TIME_THRESHOLD_MS)
+      expect(atLow.level).toBe('low')
+      expect(atLow.isLowTime).toBe(true)
+      expect(atLow.shouldPulse).toBe(true)
+      expect(atLow.strongWarning).toBe(false)
+      expect(atLow.hostSkipReady).toBe(false)
+      expect(atLow.label).toBe('0:10')
 
-      // Display mode overtime does not trigger strongWarning alert
-      const displayOvertime = computeTimerState(
-        room.game!,
-        { seconds: 30, mode: 'display' },
-        62_000,
+      // Exact expiry (0ms left) -> enters indefinite grace overtime & unlocks host skip
+      const atExpiry = computeTimerState(room.game!, room.timer, 50_000)
+      expect(atExpiry.isOvertime).toBe(true)
+      expect(atExpiry.overtimeMs).toBe(0)
+      expect(atExpiry.level).toBe('overtime')
+      expect(atExpiry.shouldPulse).toBe(true)
+      expect(atExpiry.strongWarning).toBe(true)
+      expect(atExpiry.hostSkipReady).toBe(true)
+      expect(atExpiry.label).toBe('Overtime +0:00')
+
+      // Indefinite overtime (+12s and +125s past deadline)
+      const overtime12 = computeTimerState(room.game!, room.timer, 62_000)
+      expect(overtime12.overtimeMs).toBe(12_000)
+      expect(overtime12.hostSkipReady).toBe(true)
+      expect(overtime12.label).toBe('Overtime +0:12')
+
+      const overtimeLong = computeTimerState(room.game!, room.timer, 175_000)
+      expect(overtimeLong.overtimeMs).toBe(125_000)
+      expect(overtimeLong.hostSkipReady).toBe(true)
+      expect(overtimeLong.label).toBe('Overtime +2:05')
+    })
+
+    it('handles auto expiry without host skip and preserves separate offline skipAt countdown', () => {
+      const autoRoom = makeRoomView({
+        timer: { seconds: 30, mode: 'auto' },
+        game: { deadline: 50_000, skipAt: null },
+      })
+
+      // Auto low time
+      const autoLow = computeTimerState(autoRoom.game!, autoRoom.timer, 42_000)
+      expect(autoLow.level).toBe('low')
+      expect(autoLow.shouldPulse).toBe(true)
+      expect(autoLow.hostSkipReady).toBe(false)
+      expect(autoLow.label).toBe('0:08')
+
+      // Auto expired (< 1s past deadline -> server ending turn)
+      const autoExpiring = computeTimerState(autoRoom.game!, autoRoom.timer, 50_400)
+      expect(autoExpiring.isOvertime).toBe(true)
+      expect(autoExpiring.strongWarning).toBe(true)
+      expect(autoExpiring.shouldPulse).toBe(true)
+      expect(autoExpiring.hostSkipReady).toBe(false)
+      expect(autoExpiring.label).toBe('Auto-drawing…')
+
+      // Auto expired (>= 1s lag before server update)
+      const autoOver = computeTimerState(autoRoom.game!, autoRoom.timer, 52_000)
+      expect(autoOver.hostSkipReady).toBe(false)
+      expect(autoOver.label).toBe('Auto-draw +0:02')
+
+      const offlineAuto = computeTimerState(
+        { ...autoRoom.game!, skipAt: 80_000 },
+        autoRoom.timer,
+        50_000,
       )
-      expect(displayOvertime.isOvertime).toBe(true)
-      expect(displayOvertime.strongWarning).toBe(false)
+      expect(offlineAuto.label).toBe('')
+      expect(offlineAuto.shouldPulse).toBe(false)
+      expect(offlineAuto.skipLabel).toBe('Skipping in 0:30')
 
-      // Off mode hides deadline timer, but still surfaces disconnect skipAt countdown
+      // Off mode hides turn timer, but still surfaces separate offline skipAt countdown
       const offWithSkip = computeTimerState(
-        { ...room.game!, skipAt: 80_000 },
+        { ...autoRoom.game!, skipAt: 80_000 },
         { seconds: 30, mode: 'off' },
         50_000,
       )
       expect(offWithSkip.visible).toBe(true)
       expect(offWithSkip.label).toBe('')
+      expect(offWithSkip.shouldPulse).toBe(false)
+      expect(offWithSkip.hostSkipReady).toBe(false)
+      expect(offWithSkip.skipRemainingMs).toBe(30_000)
       expect(offWithSkip.skipLabel).toBe('Skipping in 0:30')
+
+      // Expired offline skipAt shows "Skipping…"
+      const skipNow = computeTimerState(
+        { ...autoRoom.game!, skipAt: 50_000 },
+        { seconds: 30, mode: 'off' },
+        50_200,
+      )
+      expect(skipNow.skipRemainingMs).toBe(0)
+      expect(skipNow.skipLabel).toBe('Skipping…')
+
+      // Simultaneous grace overtime + offline skipAt preserves both independently
+      const graceAndSkip = computeTimerState(
+        { ...autoRoom.game!, deadline: 50_000, skipAt: 80_000 },
+        { seconds: 30, mode: 'grace' },
+        62_000,
+      )
+      expect(graceAndSkip.label).toBe('Overtime +0:12')
+      expect(graceAndSkip.hostSkipReady).toBe(true)
+      expect(graceAndSkip.skipRemainingMs).toBe(18_000)
+      expect(graceAndSkip.skipLabel).toBe('Skipping in 0:18')
+
+      // Game over (active === null) hides both turn timer and skipAt
+      const gameOver = computeTimerState(
+        { ...autoRoom.game!, active: null, deadline: 50_000, skipAt: 80_000 },
+        { seconds: 30, mode: 'grace' },
+        62_000,
+      )
+      expect(gameOver.visible).toBe(false)
+      expect(gameOver.label).toBe('')
+      expect(gameOver.skipLabel).toBeNull()
+      expect(gameOver.shouldPulse).toBe(false)
+      expect(gameOver.hostSkipReady).toBe(false)
+    })
+
+    it('gates host-only Skip turn action and ticking state cleanly', () => {
+      const graceExpiredRoom = makeRoomView({
+        me: 'p1',
+        host: 'p1',
+        timer: { seconds: 30, mode: 'grace' },
+        game: { active: 'p2', deadline: 50_000, skipAt: null },
+      })
+      const expiredState = computeTimerState(graceExpiredRoom.game!, graceExpiredRoom.timer, 55_000)
+
+      expect(canHostSkipTurn(graceExpiredRoom, expiredState, false)).toBe(true)
+      expect(canHostSkipTurn(graceExpiredRoom, expiredState, true)).toBe(false)
+
+      // Non-host cannot skip
+      const guestRoom = makeRoomView({
+        me: 'p2',
+        host: 'p1',
+        timer: { seconds: 30, mode: 'grace' },
+        game: { active: 'p1', deadline: 50_000, skipAt: null },
+      })
+      expect(canHostSkipTurn(guestRoom, expiredState, false)).toBe(false)
+
+      // Host cannot skip before grace deadline expires
+      const lowState = computeTimerState(graceExpiredRoom.game!, graceExpiredRoom.timer, 45_000)
+      expect(canHostSkipTurn(graceExpiredRoom, lowState, false)).toBe(false)
+
+      // Host cannot skip in auto mode
+      const autoRoom = makeRoomView({
+        me: 'p1',
+        host: 'p1',
+        timer: { seconds: 30, mode: 'auto' },
+        game: { active: 'p2', deadline: 50_000, skipAt: null },
+      })
+      const autoExpired = computeTimerState(autoRoom.game!, autoRoom.timer, 55_000)
+      expect(canHostSkipTurn(autoRoom, autoExpired, false)).toBe(false)
+
+      // Clock ticking predicate
+      expect(isTimerTicking(graceExpiredRoom.game, { seconds: 30, mode: 'grace' })).toBe(true)
+      expect(isTimerTicking(graceExpiredRoom.game, { seconds: 30, mode: 'off' })).toBe(false)
+      expect(
+        isTimerTicking(
+          { ...graceExpiredRoom.game!, deadline: null, skipAt: 70_000 },
+          { seconds: 30, mode: 'off' },
+        ),
+      ).toBe(true)
+      expect(
+        isTimerTicking(
+          { ...graceExpiredRoom.game!, deadline: null, skipAt: null },
+          { seconds: 30, mode: 'grace' },
+        ),
+      ).toBe(false)
+      expect(isTimerTicking(null, { seconds: 30, mode: 'grace' })).toBe(false)
+      expect(
+        isTimerTicking({ ...graceExpiredRoom.game!, active: null }, { seconds: 30, mode: 'grace' }),
+      ).toBe(false)
     })
 
     it('enforces legal/active enablement for Draw 1, Undo, Reset turn, and 3-card Play', () => {

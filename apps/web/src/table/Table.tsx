@@ -1,17 +1,6 @@
 import { isMeld, sortMeld } from '@thodjod/game-engine'
 import { rank, suit, type Action, type Group, type RoomView } from '@thodjod/shared'
-import {
-  AlertTriangle,
-  ArrowDownWideNarrow,
-  ArrowUp,
-  Check,
-  Clock,
-  Crown,
-  RotateCcw,
-  Scissors,
-  Undo2,
-  X,
-} from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUp, Check, Crown, Scissors, X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -22,7 +11,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { BoardCardBodyArt, DeckCardIcon, HandCardFaceArt, SuitIcon } from './CardArt'
+import { BoardCardBodyArt, HandCardFaceArt, SuitIcon } from './CardArt'
 import {
   BOARD_WIDTH,
   CARD_HEIGHT,
@@ -38,30 +27,30 @@ import {
   computeHandLayout,
   computeHandReorderIndex,
   computeInsertionIndex,
-  computeTimerState,
   findDropTargetGroup,
   findOpenSplitPosition,
   getControlsState,
   groupHeight,
   insertionLineY,
   rankLabel,
-  reorderHand,
   resolveBoardDragDrop,
   resolveHandPlayDrop,
-  sortHandByRank,
-  sortHandBySuit,
   suitInfo,
-  syncHandOrder,
   toggleHandSelection,
   type DropTarget,
 } from './model'
 import styles from './Table.module.css'
+import { TurnRail } from './TurnRail'
+import { useHand } from './useHand'
+import handStyles from './Hand.module.css'
+import historyStyles from '../shell/History.module.css'
 
 export interface TableProps {
   room: RoomView
   send: (action: Action) => void
   pending: boolean
   clockOffset: number
+  location: { cards: number[]; message: string } | null
 }
 
 interface SelectedBoardState {
@@ -147,10 +136,11 @@ function CardsCountIcon() {
   )
 }
 
-export function Table({ room, send, pending, clockOffset }: TableProps) {
+export function Table({ room, send, pending, clockOffset, location }: TableProps) {
+  const located = location?.cards
   const game = room.game
 
-  const [handOrder, setHandOrder] = useState<number[]>(() => game?.hand ?? [])
+  const { orderedHand, sortMode, sortRank, sortSuit, reorder, drawnId } = useHand(game?.hand ?? [])
   const [selectedHand, setSelectedHand] = useState<number[]>([])
   const [selectedBoard, setSelectedBoard] = useState<SelectedBoardState | null>(null)
   const [clickHoverTarget, setClickHoverTarget] = useState<{
@@ -163,7 +153,6 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
     width: 1200,
     height: 148,
   })
-  const [nowMs, setNowMs] = useState<number>(() => Date.now() + clockOffset)
 
   const boardViewportRef = useRef<HTMLDivElement | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
@@ -178,12 +167,7 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
 
   dragRef.current = drag
 
-  const serverHand = game?.hand ?? []
   const board = game?.board ?? []
-
-  // Reconcile local hand display order synchronously with server hand IDs
-  const orderedHand = useMemo(() => syncHandOrder(handOrder, serverHand), [handOrder, serverHand])
-
   const handSet = useMemo(() => new Set(orderedHand), [orderedHand])
   const activeSelectedHand = useMemo(
     () => selectedHand.filter((id) => handSet.has(id)),
@@ -241,18 +225,26 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
     return () => ro.disconnect()
   }, [])
 
-  // Live timer ticker (only active when timer or disconnect skipAt is running)
-  const timerActive =
-    game !== null && game.active !== null && (room.timer.mode !== 'off' || game.skipAt !== null)
+  useEffect(() => {
+    if (drawnId === null) return
+    handCardElsRef.current.get(drawnId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [drawnId])
 
   useEffect(() => {
-    if (!timerActive) return
-    setNowMs(Date.now() + clockOffset)
-    const id = window.setInterval(() => {
-      setNowMs(Date.now() + clockOffset)
-    }, 250)
-    return () => window.clearInterval(id)
-  }, [timerActive, clockOffset, game?.turn, game?.deadline, game?.skipAt])
+    if (!located?.length) return
+    boardCardElsRef.current.get(located[0])?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    })
+  }, [located])
+
+  // A timeout can pass the turn while a player is dragging a stack.
+  useEffect(() => {
+    setDrag(null)
+    setSelectedBoard(null)
+    setClickHoverTarget(null)
+  }, [game?.turn, game?.active])
 
   // Escape key cancels active selection or drag
   useEffect(() => {
@@ -474,7 +466,7 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
           }
         } else {
           if (current.reorderIndex !== current.startIndex) {
-            setHandOrder(reorderHand(orderedHand, current.startIndex, current.reorderIndex))
+            reorder(current.startIndex, current.reorderIndex)
           }
         }
       }
@@ -491,7 +483,7 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerCancel)
     }
-  }, [dragPendingOrActive, board, controls.canManipulate, orderedHand, handLayout, send])
+  }, [dragPendingOrActive, board, controls.canManipulate, orderedHand, handLayout, reorder, send])
 
   // Start pointer press on a board card
   const handleBoardCardPointerDown = useCallback(
@@ -709,14 +701,6 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
     send({ type: 'reset' })
   }, [controls.canReset, send])
 
-  const handleSortRank = useCallback(() => {
-    setHandOrder(sortHandByRank(orderedHand))
-  }, [orderedHand])
-
-  const handleSortSuit = useCallback(() => {
-    setHandOrder(sortHandBySuit(orderedHand))
-  }, [orderedHand])
-
   const clearSelection = useCallback(() => {
     setSelectedHand([])
     setSelectedBoard(null)
@@ -726,16 +710,6 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
   if (!game) return null
 
   const mePlayer = room.players.find((p) => p.id === room.me)
-  const activePlayer = game.active !== null ? room.players.find((p) => p.id === game.active) : null
-  const turnHeading =
-    game.active === null
-      ? 'Game over'
-      : game.active === room.me
-        ? 'Your turn'
-        : `${activePlayer?.name ?? 'Player'}’s turn`
-
-  const timerState = computeTimerState(game, room.timer, nowMs)
-
   // Determine currently active drop/insertion preview on any board group
   const activeInsertion: { groupId: number; index: number } | null =
     drag?.active && drag.hoverTarget
@@ -759,93 +733,20 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
       {/* ========================================================
           Central Clay Table
           ======================================================== */}
-      <section
-        className={`${styles.tableArea} ${timerState.strongWarning ? styles.tableAreaOvertime : ''}`}
-        aria-label="Game table"
-      >
-        <div className={styles.tableRail}>
-          {/* Left: Draw deck & count */}
-          <div className={styles.drawCluster}>
-            <button
-              type="button"
-              className={styles.deckBtn}
-              onClick={handleDraw}
-              disabled={!controls.canDraw}
-              aria-label={`Draw 1 card (${game.pileCount} left)`}
-              title={controls.canDraw ? 'Draw 1 card' : undefined}
-            >
-              <DeckCardIcon empty={game.pileCount === 0} />
-            </button>
-            <button
-              type="button"
-              className={styles.drawBtn}
-              onClick={handleDraw}
-              disabled={!controls.canDraw}
-            >
-              Draw 1
-            </button>
-            <span className={styles.pileCount}>{game.pileCount} left</span>
-          </div>
+      <section className={styles.tableArea} aria-label="Game table">
+        <TurnRail
+          room={room}
+          send={send}
+          pending={pending}
+          clockOffset={clockOffset}
+          canDraw={controls.canDraw}
+          canReset={controls.canReset}
+          canUndo={controls.canUndo}
+          onDraw={handleDraw}
+          onReset={handleReset}
+          onUndo={handleUndo}
+        />
 
-          {/* Center: Turn heading & timer */}
-          <div className={styles.turnCenter}>
-            <span className={styles.turnRule} aria-hidden="true" />
-            <div className={styles.turnStack}>
-              <h2 className={styles.turnTitle}>{turnHeading}</h2>
-              {timerState.label && (
-                <span
-                  className={`${styles.timerPill} ${
-                    timerState.strongWarning
-                      ? styles.timerPillOvertime
-                      : timerState.level === 'overtime' || timerState.level === 'low'
-                        ? styles.timerPillLow
-                        : ''
-                  }`}
-                  role={timerState.strongWarning ? 'alert' : 'timer'}
-                  aria-live={timerState.strongWarning ? 'assertive' : 'off'}
-                >
-                  {timerState.strongWarning ? (
-                    <AlertTriangle size={13} strokeWidth={2.3} aria-hidden="true" />
-                  ) : (
-                    <Clock size={13} strokeWidth={2.2} aria-hidden="true" />
-                  )}
-                  <span>{timerState.label}</span>
-                </span>
-              )}
-              {timerState.skipLabel && (
-                <span className={`${styles.timerPill} ${styles.timerPillSkip}`} role="status">
-                  <Clock size={12} strokeWidth={2.2} aria-hidden="true" />
-                  <span>{timerState.skipLabel}</span>
-                </span>
-              )}
-            </div>
-            <span className={`${styles.turnRule} ${styles.turnRuleRight}`} aria-hidden="true" />
-          </div>
-
-          {/* Right: Undo & Reset turn */}
-          <div className={styles.railTools}>
-            <button
-              type="button"
-              className={styles.undoBtn}
-              onClick={handleUndo}
-              disabled={!controls.canUndo}
-            >
-              <Undo2 size={15} strokeWidth={2} aria-hidden="true" />
-              <span>Undo</span>
-            </button>
-            <button
-              type="button"
-              className={styles.resetBtn}
-              onClick={handleReset}
-              disabled={!controls.canReset}
-            >
-              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-              <span>Reset turn</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Scaled Logical Board (1360x500 min) */}
         <div className={styles.boardScroll}>
           <div className={styles.boardViewport} ref={boardViewportRef}>
             <div
@@ -913,11 +814,13 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
                               else boardCardElsRef.current.delete(cardId)
                             }}
                             data-card={cardId}
+                            data-located={located?.includes(cardId) || undefined}
                             aria-label={`${cardAriaLabel(cardId)}${!valid ? ', incomplete meld' : ''}`}
                             aria-pressed={isSelectedSuffix || undefined}
                             disabled={!controls.canManipulate}
                             className={[
                               styles.boardCard,
+                              located?.includes(cardId) ? historyStyles.located : '',
                               controls.canManipulate ? styles.boardCardInteractive : '',
                               isFirst ? styles.boardCardFirst : '',
                               isLast ? styles.boardCardLast : '',
@@ -1009,7 +912,10 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
       <section className={styles.handRail} ref={handRailRef} aria-label="Your hand">
         <div className={styles.handHeader}>
           {/* Left: Local player avatar, name & card count */}
-          <div className={styles.meBlock}>
+          <div
+            className={styles.meBlock}
+            aria-current={game.active === room.me ? 'step' : undefined}
+          >
             <div
               className={styles.avatar}
               style={{ backgroundColor: mePlayer?.color ?? '#efc68e' }}
@@ -1038,6 +944,16 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
               </div>
             </div>
           </div>
+
+          {location && (
+            <span
+              className={styles.locateNotice}
+              data-busy={Boolean(activeSelectedHand.length || activeSelectedBoard)}
+              role="status"
+            >
+              {location.message}
+            </span>
+          )}
 
           {/* Center: Selection indicator & 3-card Play / Split off controls */}
           <div className={styles.selectionBar} role="status" aria-live="polite">
@@ -1103,11 +1019,25 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
           <div className={styles.sortCluster}>
             <span className={styles.sortLabel}>Sort by</span>
             <div className={styles.sortGroup} role="group" aria-label="Sort hand">
-              <button type="button" className={styles.sortBtn} onClick={handleSortRank}>
+              <button
+                type="button"
+                className={[styles.sortBtn, sortMode === 'rank' ? handStyles.activeSort : ''].join(
+                  ' ',
+                )}
+                aria-pressed={sortMode === 'rank'}
+                onClick={sortRank}
+              >
                 <ArrowDownWideNarrow size={14} strokeWidth={2} aria-hidden="true" />
                 <span>Rank</span>
               </button>
-              <button type="button" className={styles.sortBtn} onClick={handleSortSuit}>
+              <button
+                type="button"
+                className={[styles.sortBtn, sortMode === 'suit' ? handStyles.activeSort : ''].join(
+                  ' ',
+                )}
+                aria-pressed={sortMode === 'suit'}
+                onClick={sortSuit}
+              >
                 <span>Suit</span>
               </button>
             </div>
@@ -1149,10 +1079,12 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
                     else handCardElsRef.current.delete(cardId)
                   }}
                   data-card={cardId}
+                  data-drawn={drawnId === cardId || undefined}
                   aria-label={cardAriaLabel(cardId)}
                   aria-pressed={isSelected}
                   className={[
                     styles.handCard,
+                    drawnId === cardId ? handStyles.drawn : '',
                     s.isRed ? styles.red : '',
                     isSelected ? styles.handCardSelected : '',
                     isGhostSource ? styles.handCardGhostSource : '',
@@ -1163,7 +1095,8 @@ export function Table({ room, send, pending, clockOffset }: TableProps) {
                     width: handLayout.cardWidth,
                     height: handLayout.cardHeight,
                     left,
-                    zIndex: isSelected ? 12 + idx : idx + 1,
+                    zIndex:
+                      isSelected || drawnId === cardId ? orderedHand.length + idx + 1 : idx + 1,
                   }}
                   onPointerDown={(e) => handleHandCardPointerDown(e, cardId, idx)}
                   onClick={() => handleHandCardClick(cardId)}

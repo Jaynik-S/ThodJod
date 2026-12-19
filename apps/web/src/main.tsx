@@ -10,7 +10,6 @@ import {
   type ClientEvents,
 } from '@thodjod/shared'
 import { Shell } from './shell/Shell'
-import { Table } from './table/Table'
 
 const socket: Socket<ServerEvents, ClientEvents> = io({
   autoConnect: false,
@@ -124,11 +123,10 @@ function App() {
     }
   }
   return (
-    <Shell {...{ room, enter, send, pending, connected, error }} dismiss={() => setError(null)}>
-      {room?.game && (
-        <Table room={room} send={send} pending={pending || !connected} clockOffset={clockOffset} />
-      )}
-    </Shell>
+    <Shell
+      {...{ room, enter, send, pending, connected, error, clockOffset }}
+      dismiss={() => setError(null)}
+    />
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)
