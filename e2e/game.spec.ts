@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { Pool } from 'pg'
-import { join, newRoom, execute, type Room } from '../apps/server/src/room'
+import { join, newRoom, execute } from '../apps/server/src/room'
+import { rank, suit } from '@thodjod/shared'
 import { store } from '../apps/server/src/store'
 
 const origin = 'http://127.0.0.1:39471'
@@ -90,6 +91,9 @@ function fixture(code: string, crowded = false) {
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
+const sorted = fixture('SORTS')
+const grace = fixture('GRACE')
+grace.r.game!.active = grace.seats[1].seat.id
 async function restore(browser: Browser, fixture: typeof split, seat = 0) {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await p.addInitScript((value) => localStorage.setItem('thodjod.seat', JSON.stringify(value)), {
@@ -107,6 +111,8 @@ test.beforeAll(async () => {
   await db.save(split.r)
   await db.save(crowd.r)
   await db.save(finish.r)
+  await db.save(sorted.r)
+  await db.save(grace.r)
   await launch()
 })
 test.afterAll(async () => {
@@ -215,6 +221,26 @@ test('split, rejoin, reset and recover draft after a process crash, then play th
   const after = await game()
   expect(after.board.slice(0, 2)).toEqual(result.board)
   expect(after.board[2].cards).toEqual([13, 14, 15])
+  // Follow the public play through a split, even with another 3♠ still on the board.
+  await card(other, 54).click({ position: { x: 26, y: 55 } })
+  await board(other).click({ position: { x: 890, y: 290 } })
+  await expect.poll(async () => (await game()).board.length).toBe(4)
+  await page.getByRole('button', { name: 'History' }).click()
+  const history = page.getByRole('dialog')
+  await expect(history).toContainText('Alex Morgan')
+  await expect(history).toContainText('Maya Chen drew a card')
+  await expect(history.getByRole('button', { name: /drew/i })).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('history.png') })
+  await history.getByRole('button').filter({ hasText: '3♠' }).click()
+  await expect(card(page, 54)).toHaveAttribute('data-located', 'true')
+  await expect(card(page, 2)).not.toHaveAttribute('data-located', 'true')
+  await expect(page.getByText(/moved|changed|different|another|rearranged/i)).toBeVisible()
+  await page.getByRole('button', { name: 'History' }).click()
+  await history.getByRole('button').filter({ hasText: 'A♥' }).click()
+  await expect(board(page).locator('[data-located]')).toHaveCount(3)
+  for (const id of [13, 14, 15])
+    await expect(card(page, id)).toHaveAttribute('data-located', 'true')
+  await page.screenshot({ path: test.info().outputPath('located.png') })
   await page.close()
   await other.close()
 })
@@ -233,16 +259,13 @@ test('crowded 23-stack table with a full run', async ({ browser }) => {
   await board(page).click({ position: { x: 477, y: 195 } })
   await expect(draw(page)).toBeDisabled()
   await expect.poll(async () => (await saved('CROWD')).game!.board.length).toBe(24)
-  await page.getByRole('button', { name: 'Host controls' }).click()
-  await page.getByRole('radio', { name: /Auto/ }).click()
-  await page.locator('#timer-seconds-input').fill('5')
-  await page.getByRole('button', { name: 'Apply timer' }).click()
-  await page.keyboard.press('Escape')
+  await configureTimer(page, 'auto')
   await expect(opponents[0].getByRole('timer')).toBeVisible()
   await expect.poll(async () => (await saved('CROWD')).game!.turn, { timeout: 9500 }).toBe(2)
   const after = (await saved('CROWD')).game!
   expect(after.board).toEqual(crowd.r.game!.board)
   expect(after.hands[crowd.r.host]).toHaveLength(13)
+  await expect(card(page, crowd.r.game!.pile[0])).toHaveAttribute('data-drawn', 'true')
   await Promise.all(opponents.map((p) => p.close()))
   await page.close()
 })
@@ -264,6 +287,108 @@ test('a finisher stays at the table and the host can end after first place', asy
   await end.click()
   for (const viewer of [page, other])
     await expect(viewer.getByText('Final standings', { exact: true })).toBeVisible()
+  await page.close()
+  await other.close()
+})
+
+async function configureTimer(page: Page, mode: 'auto' | 'grace' | 'off') {
+  await page.getByRole('button', { name: 'Host controls' }).click()
+  const timer = page.getByRole('switch', { name: /timer/i })
+  if ((await timer.isChecked()) !== (mode !== 'off')) await timer.click()
+  if (mode !== 'off') {
+    await page.getByRole('spinbutton').fill('5')
+    const graceSwitch = page.getByRole('switch', { name: /grace/i })
+    if ((await graceSwitch.isChecked()) !== (mode === 'grace')) await graceSwitch.click()
+  }
+  await page.getByRole('button', { name: 'Apply timer' }).click()
+  await page.keyboard.press('Escape')
+}
+test('Grace permits continued editing at zero until the host skips, then resets', async ({
+  browser,
+}) => {
+  const host = await restore(browser, grace)
+  const active = await restore(browser, grace, 1)
+  await expect(draw(active)).toBeEnabled()
+  await configureTimer(host, 'grace')
+  await expect(active.getByRole('timer')).toBeVisible()
+  const skip = (p: Page) => p.getByRole('button', { name: /skip turn/i })
+  await expect(skip(host)).toHaveCount(0)
+  await expect(active.getByRole('heading', { name: 'Your turn' })).toBeVisible()
+  await expect(host.getByRole('heading', { name: /Maya Chen/ })).toBeVisible()
+  await expect
+    .poll(() => draw(active).evaluate((el) => getComputedStyle(el).animationName))
+    .not.toBe('none')
+  await expect
+    .poll(() => active.getByRole('timer').evaluate((el) => getComputedStyle(el).animationName))
+    .not.toBe('none')
+  await active.screenshot({ path: test.info().outputPath('low-time.png') })
+  await expect(skip(host)).toBeEnabled({ timeout: 7500 })
+  await expect(skip(active)).toHaveCount(0)
+  await host.screenshot({ path: test.info().outputPath('grace.png') })
+  await card(active, 2).click({ position: { x: 28, y: 10 } })
+  await board(active).click({ position: { x: 700, y: 150 } })
+  await expect.poll(async () => (await saved('GRACE')).game!.board.length).toBe(2)
+  await expect(draw(active)).toBeDisabled()
+  await skip(host).click()
+  await expect(draw(host)).toBeEnabled()
+  await expect(skip(host)).toHaveCount(0)
+  const game = (await saved('GRACE')).game!
+  expect(game.board).toEqual(grace.r.game!.board)
+  expect(game.hands).toEqual(grace.r.game!.hands)
+  expect(game.turn).toBe(2)
+  await configureTimer(host, 'off')
+  await expect(active.getByRole('timer')).toHaveCount(0)
+  await host.close()
+  await active.close()
+})
+
+test('rank and suit insert draws, manual order appends, and only the recipient sees the highlight', async ({
+  browser,
+}) => {
+  const page = await restore(browser, sorted)
+  const other = await restore(browser, sorted, 1)
+  const ids = () =>
+    page
+      .getByRole('region', { name: 'Your hand' })
+      .locator('[data-card]')
+      .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute('data-card'))))
+  const highlight = (p: Page) => p.locator('[data-drawn]')
+  await expect(highlight(page)).toHaveCount(0)
+  for (const mode of ['Rank', 'Suit', 'Manual']) {
+    if (mode === 'Manual') {
+      const order = await ids()
+      const source = card(page, order[0])
+      const dest = card(page, order[3])
+      await source.dragTo(dest)
+      await expect(page.getByRole('button', { name: 'Suit', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+      const reordered = await ids()
+      expect(reordered[3]).toBe(order[0])
+    } else {
+      const button = page.getByRole('button', { name: mode, exact: true })
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+    }
+    const before = await ids()
+    const drawn = (await saved('SORTS')).game!.pile[0]
+    const expected = [...before, drawn]
+    if (mode === 'Rank') expected.sort((a, b) => rank(a) - rank(b) || suit(a) - suit(b) || a - b)
+    if (mode === 'Suit') expected.sort((a, b) => suit(a) - suit(b) || rank(a) - rank(b) || a - b)
+    await draw(page).click()
+    await expect(highlight(page)).toHaveAttribute('data-card', String(drawn))
+    await expect.poll(ids).toEqual(expected)
+    await expect(card(other, drawn)).toHaveCount(0)
+    if (mode === 'Rank') {
+      expect(expected.indexOf(drawn)).toBeLessThan(before.length)
+      await expect(highlight(other)).toHaveCount(0)
+      await page.screenshot({ path: test.info().outputPath('drawn.png') })
+      await expect(highlight(page)).toHaveCount(0, { timeout: 6000 })
+    }
+    await draw(other).click()
+    await expect(draw(page)).toBeEnabled()
+  }
   await page.close()
   await other.close()
 })

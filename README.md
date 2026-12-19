@@ -23,12 +23,16 @@ Create a room and share the five-character code. Join from a second browser prof
 - A set has three or four cards of equal rank and distinct suits. A run ascends in one suit with at least three cards. Aces can start or end a run. K–A–2 is invalid.
 - Drag a board card to move it and every card below it. You can also click a card and then click empty space or another stack. The insertion line follows your pointer regardless of legality. Click the top edge to prepend or the bottom card body to append. **Undo** steps back through up to 40 edits. **Reset turn** restores every starting stack and position.
 - Split, move or join stacks until the whole board is valid. You may leave short or invalid groups while working. An accepted single hand card on a stack, a new independent three-card meld, or one draw commits the entire table and passes the turn. A rejected command keeps the draft. Three selected cards can be in any order.
-- Drag sideways to reorder your own hand or sort by rank or suit. The order belongs to the local view. Refresh restores the same cards in server order.
+- **Rank** and **Suit** keep the hand sorted through subsequent draws, including automatic draws. Drag sideways to switch back to manual order and append new cards on the right. A new card stays highlighted briefly in your hand. Refresh restores the same cards in server order.
+- Open **History** and select a play to find the exact cards on the table, even after rearranging stacks. Only played cards are named. Draws stay private. Older entries saved without card IDs are still readable.
 - Empty hands earn placements immediately. The last remaining player automatically places. If the pile runs out, or the host ends after a finisher, remaining players rank by fewest cards with competition ties (1, 2, 2, 4). Host end rolls back any current draft. Start a fresh room for another game.
 
 ## Recovery and time
 
-The timer starts disabled. A host can change it in the lobby or during play, restarting the current countdown. The range is 5–3600 seconds. Display only and Warning allow overtime. Auto draw rolls back the draft and draws once at expiry. An overdue online turn is settled before a competing command or when restoring the server. A subsequent turn gets a fresh deadline.
+The timer starts disabled. In **Host controls**, turn it on, set 5–3600 seconds and apply the change. Changing the settings during a game restarts the countdown. Each new turn has a fresh server deadline.
+
+- **Grace on** allows the active player to keep working after zero. The host can then use **Skip turn** to undo the draft and pass without drawing. Previous Display only and Warning settings map to Grace on.
+- **Grace off** restores the starting board, draws one card for the active player and passes the turn at zero. An overdue online turn is settled before a competing command or when restoring the server.
 
 Refresh or reopen on the same browser and origin to recover the seat. After **Leave room** during a game, use **Join room** with the original code in that browser. A seat token determines identity. Losing site data loses access. The host can remove an offline unfinished player after confirmation. Their hand is shuffled back. A lobby departure releases the seat immediately.
 
