@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { Tables, type Peer } from './tables.js'
 import { type Room, join, newRoom, execute, view } from './room.js'
-import { commandSchema, type Action, type RoomView } from '@thodjod/shared'
+import { commandSchema, type Action, type RoomView, type Timer } from '@thodjod/shared'
 import { assertConservation } from '@thodjod/game-engine'
 
 function client() {
@@ -88,6 +88,8 @@ describe('authoritative room commands', () => {
     expect(viewer.room.game!.hand).toHaveLength(12)
     expect(viewer.room.players.find((p) => p.id === who.room.me)!.count).toBe(13)
     expect(viewer.room.history.at(-1)!.text).toMatch(/^(Alex|Maya) drew a card$/)
+    expect(viewer.room.history.at(-1)!.cards).toBeUndefined()
+    expect(viewer.room.history.at(-1)!.groups).toBeUndefined()
     expect(
       commandSchema.safeParse({ ...cmd(viewer, { type: 'draw' }), actor: who.room.me }).success,
     ).toBe(false)
@@ -108,7 +110,7 @@ describe('authoritative room commands', () => {
     await expect(tables.command(who.peer, { ...draw, id: randomUUID() })).rejects.toThrow(/changed/)
     expect(saved().game!.pile).toHaveLength(130)
   })
-  it.each(['display', 'warning', 'auto'] as const)(
+  it.each(['grace', 'auto'] as const)(
     'enforces %s at the deadline before processing a pending draw',
     async (mode) => {
       const { tables, host, send, start, active, elapse } = await setup()
@@ -117,9 +119,246 @@ describe('authoritative room commands', () => {
       const c = active(),
         action = cmd(c, { type: 'draw' })
       elapse(5000)
-      if (mode === 'auto') await expect(tables.command(c.peer, action)).rejects.toThrow(/changed/)
+      if (mode === 'auto') {
+        await expect(tables.command(c.peer, action)).rejects.toThrow(/changed/)
+        await tables.sweep()
+        expect(host.room.game!.pileCount).toBe(131)
+      } else {
+        await tables.sweep()
+        expect(host.room.game!.pileCount).toBe(132)
+        await tables.command(c.peer, action)
+        expect(host.room.game!.pileCount).toBe(131)
+      }
+    },
+  )
+  it('auto draws once at expiry and rolls back uncommitted board edits', async () => {
+    const { open, host, other, send, start, elapse, resume, data, saved } = await setup()
+    await start()
+    const stored = data.get(host.room.code)!
+    const g = stored.game!
+    g.board = [{ x: 100, y: 80, cards: [0, 1, 2, 3] }]
+    g.turnStart = structuredClone(g.board)
+    for (const id of Object.keys(g.hands)) g.hands[id] = g.hands[id].filter((n) => n > 3)
+    const used = new Set([0, 1, 2, 3, ...Object.values(g.hands).flat()])
+    g.pile = Array.from({ length: 156 }, (_, i) => i).filter((n) => !used.has(n))
+
+    const server = open()
+    await server.restore()
+    await resume(host, server)
+    await resume(other, server)
+
+    const sendOn = (c: Client, action: Action) => server.command(c.peer, cmd(c, action))
+    const activeOn = () => (host.room.game!.active === host.room.me ? host : other)
+
+    await sendOn(host, { type: 'timer', timer: { mode: 'auto', seconds: 5 } })
+    const c = activeOn()
+    const handBefore = c.room.game!.hand.length
+    const pileBefore = host.room.game!.pileCount
+
+    // Split the meld so the board is dirty and invalid
+    await sendOn(c, { type: 'move', card: 2, to: null, index: 0, x: 300, y: 80 })
+    expect(c.room.game!.dirty).toBe(true)
+    expect(c.room.game!.board).toHaveLength(2)
+
+    elapse(4999)
+    await server.sweep()
+    expect(host.room.game!.active).toBe(c.room.me)
+    expect(c.room.game!.dirty).toBe(true)
+
+    elapse(1)
+    const staleDraw = cmd(c, { type: 'draw' })
+    const [raceRes] = await Promise.allSettled([server.command(c.peer, staleDraw), server.sweep()])
+    expect(raceRes.status).toBe('rejected')
+    await server.sweep()
+
+    expect(c.room.game!.hand).toHaveLength(handBefore + 1)
+    expect(host.room.game!.pileCount).toBe(pileBefore - 1)
+    expect(host.room.game!.board).toEqual([{ x: 100, y: 80, cards: [0, 1, 2, 3] }])
+    expect(host.room.game!.dirty).toBe(false)
+    expect(host.room.game!.active).not.toBe(c.room.me)
+    const lastLog = host.room.history.at(-1)!
+    expect(lastLog.text).toMatch(/drew automatically$/)
+    expect(lastLog.cards).toBeUndefined()
+    expect(lastLog.groups).toBeUndefined()
+    assertConservation(saved().game!)
+  })
+  it('allows host-only skip on active Grace after deadline only, rolling back without drawing', async () => {
+    const { open, host, other, send, start, elapse, resume, data, saved } = await setup()
+    // Invalid in lobby
+    await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
+    await expect(send(host, { type: 'skip' })).rejects.toThrow(/active/)
+
+    await start()
+    const stored = data.get(host.room.code)!
+    const g = stored.game!
+    g.board = [{ x: 100, y: 80, cards: [0, 1, 2, 3] }]
+    g.turnStart = structuredClone(g.board)
+    for (const id of Object.keys(g.hands)) g.hands[id] = g.hands[id].filter((n) => n > 3)
+    const used = new Set([0, 1, 2, 3, ...Object.values(g.hands).flat()])
+    g.pile = Array.from({ length: 156 }, (_, i) => i).filter((n) => !used.has(n))
+
+    const server = open()
+    await server.restore()
+    await resume(host, server)
+    await resume(other, server)
+
+    const sendOn = (c: Client, action: Action) => server.command(c.peer, cmd(c, action))
+    const activeOn = () => (host.room.game!.active === host.room.me ? host : other)
+
+    // Invalid in off mode
+    await sendOn(host, { type: 'timer', timer: { mode: 'off', seconds: 5 } })
+    elapse(10000)
+    await expect(sendOn(host, { type: 'skip' })).rejects.toThrow(/grace/)
+
+    // Invalid in auto mode (before deadline)
+    await sendOn(host, { type: 'timer', timer: { mode: 'auto', seconds: 5 } })
+    elapse(4999)
+    await expect(sendOn(host, { type: 'skip' })).rejects.toThrow(/grace/)
+
+    // Enable Grace mode
+    await sendOn(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
+    const skippedPlayer = activeOn()
+    const nextPlayer = skippedPlayer === host ? other : host
+    const handBefore = skippedPlayer.room.game!.hand.length
+    const pileBefore = host.room.game!.pileCount
+
+    // Active player makes uncommitted board edits
+    await sendOn(skippedPlayer, { type: 'move', card: 2, to: null, index: 0, x: 300, y: 80 })
+    expect(host.room.game!.dirty).toBe(true)
+
+    // 1ms before deadline: host skip rejected, non-host rejected
+    elapse(4999)
+    await expect(sendOn(host, { type: 'skip' })).rejects.toThrow(/expired/)
+    await expect(sendOn(other, { type: 'skip' })).rejects.toThrow(/host/)
+
+    // Exact deadline: sweep does nothing; non-host still rejected; host skip succeeds
+    elapse(1)
+    await server.sweep()
+    expect(host.room.game!.active).toBe(skippedPlayer.room.me)
+    await expect(sendOn(other, { type: 'skip' })).rejects.toThrow(/host/)
+
+    await sendOn(host, { type: 'skip' })
+    expect(host.room.game!.active).toBe(nextPlayer.room.me)
+    expect(skippedPlayer.room.game!.hand).toHaveLength(handBefore)
+    expect(host.room.game!.pileCount).toBe(pileBefore)
+    expect(host.room.game!.board).toEqual([{ x: 100, y: 80, cards: [0, 1, 2, 3] }])
+    expect(host.room.game!.dirty).toBe(false)
+    expect(host.room.history.at(-1)!.text).toMatch(/was skipped$/)
+    assertConservation(saved().game!)
+
+    // Fresh deadline on next turn: immediate skip is rejected
+    await expect(sendOn(host, { type: 'skip' })).rejects.toThrow(/expired/)
+
+    // Invalid after game over
+    const ended = data.get(host.room.code)!
+    ended.game!.active = null
+    const server2 = open()
+    await server2.restore()
+    await resume(host, server2)
+    elapse(10000)
+    await expect(server2.command(host.peer, cmd(host, { type: 'skip' }))).rejects.toThrow(/active/)
+  })
+  it('serializes concurrent Grace skip against active turn play/draw and duplicate skip', async () => {
+    const { tables, host, other, send, start, active, elapse, saved } = await setup()
+    await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
+    await start()
+    if (active() !== other) await send(host, { type: 'draw' })
+    const turnBefore = host.room.game!.turn
+    elapse(5000)
+
+    const hostSkip = cmd(host, { type: 'skip' })
+    const otherDraw = cmd(other, { type: 'draw' })
+    const results = await Promise.allSettled([
+      tables.command(host.peer, hostSkip),
+      tables.command(other.peer, otherDraw),
+      tables.command(host.peer, { ...hostSkip, id: randomUUID() }),
+    ])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(2)
+    expect(host.room.game!.turn).toBe(turnBefore + 1)
+    assertConservation(saved().game!)
+  })
+  it('preserves Grace overtime across restart without auto-drawing and allows host skip after resume', async () => {
+    const { open, host, other, send, start, active, elapse, resume, saved } = await setup()
+    await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
+    await start()
+    const stalled = active()
+    const expectedDeadline = host.room.game!.deadline!
+    const pileBefore = host.room.game!.pileCount
+    elapse(5500)
+
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+
+    expect(host.room.game!.active).toBe(stalled.room.me)
+    expect(host.room.game!.deadline).toBe(expectedDeadline)
+    expect(host.room.game!.pileCount).toBe(pileBefore)
+
+    await next.command(host.peer, cmd(host, { type: 'skip' }))
+    expect(host.room.game!.active).not.toBe(stalled.room.me)
+    expect(host.room.game!.pileCount).toBe(pileBefore)
+    expect(host.room.game!.deadline).toBe(expectedDeadline + 500 + 5000)
+    assertConservation(saved().game!)
+  })
+  it.each(['display', 'warning'] as const)(
+    'normalizes persisted legacy %s timer mode to grace on restore',
+    async (legacyMode) => {
+      const { open, host, other, start, active, elapse, resume, data, saved } = await setup()
+      await start()
+      const stalled = active()
+      const stored = data.get(host.room.code)!
+      stored.timer = { seconds: 15, mode: legacyMode } as unknown as Timer
+      stored.deadline = stored.game!.startedAt + 15000
+      const pileBefore = stored.game!.pile.length
+
+      elapse(16000)
+      const next = open()
+      await next.restore()
+
+      expect(saved().timer).toEqual({ seconds: 15, mode: 'grace' })
+      expect(saved().game!.pile).toHaveLength(pileBefore)
+      expect(saved().game!.active).toBe(stalled.room.me)
+
+      await resume(host, next)
+      await resume(other, next)
+      expect(host.room.timer).toEqual({ seconds: 15, mode: 'grace' })
+
+      await next.command(host.peer, cmd(host, { type: 'skip' }))
+      expect(host.room.game!.active).not.toBe(stalled.room.me)
+      expect(host.room.game!.pileCount).toBe(pileBefore)
+    },
+  )
+  it.each(['grace', 'auto'] as const)(
+    'keeps disconnected-seat 60s skip policy separate from %s turn timing',
+    async (mode) => {
+      const { tables, host, other, send, start, active, elapse, saved } = await setup()
+      await send(host, { type: 'timer', timer: { mode, seconds: 5 } })
+      await start()
+      if (active() !== other) await send(host, { type: 'draw' })
+      const pileBefore = host.room.game!.pileCount
+      const turnBefore = host.room.game!.turn
+
+      await tables.disconnect(other.peer)
+      // At turn timer expiry (5s), disconnected seat must not auto-draw or auto-skip
+      elapse(5000)
       await tables.sweep()
-      expect(host.room.game!.pileCount).toBe(mode === 'auto' ? 131 : 132)
+      expect(host.room.game!.active).toBe(other.room.me)
+      expect(host.room.game!.turn).toBe(turnBefore)
+      expect(host.room.game!.pileCount).toBe(pileBefore)
+
+      // 1ms before 60s disconnect skip
+      elapse(54999)
+      await tables.sweep()
+      expect(host.room.game!.active).toBe(other.room.me)
+
+      // At 60s disconnect threshold: skipped without drawing
+      elapse(1)
+      await tables.sweep()
+      expect(host.room.game!.active).toBe(host.room.me)
+      expect(host.room.game!.pileCount).toBe(pileBefore)
+      assertConservation(saved().game!)
     },
   )
   it('persists exact seat, hand and deadlines and auto draws once on late restart', async () => {
@@ -189,5 +428,48 @@ describe('authoritative room commands', () => {
     act(ids[0], { type: 'end' })
     expect(view(r, first, 1).players.find((p) => p.id === first)!.rank).toBe(1)
     expect(r.game!.placements).toHaveLength(3)
+  })
+  it('logs playedEntry with exact card IDs and groups before placements and keeps draws private', () => {
+    const r = newRoom('HIST1', 0)
+    const ids = ['Alex', 'Maya', 'Sam'].map((name) => join(r, name, 0).seat.id)
+    const act = (actor: string, action: Action) =>
+      execute(r, actor, { id: randomUUID(), version: r.version, action }, 1)
+    act(ids[0], { type: 'start' })
+    const g = r.game!
+    const first = g.active!
+    const firstIdx = g.order.indexOf(first)
+    const second = g.order[(firstIdx + 1) % g.order.length]!
+    const third = g.order[(firstIdx + 2) % g.order.length]!
+
+    // First player empties hand with a 3-card meld [2, 0, 1] -> should log playedEntry BEFORE placement
+    g.hands[first] = [2, 0, 1]
+    g.hands[second] = [3, 13, 14]
+    g.hands[third] = [26, 27, 28]
+    const used = new Set([...g.hands[first], ...g.hands[second], ...g.hands[third]])
+    g.pile = Array.from({ length: 156 }, (_, i) => i).filter((n) => !used.has(n))
+
+    const historyLenBefore = r.history.length
+    expect(() => act(first, { type: 'meld', cards: [0, 1, 13] })).toThrow()
+    expect(r.history).toHaveLength(historyLenBefore)
+
+    act(first, { type: 'meld', cards: [2, 0, 1] })
+    const meldEntry = r.history.at(-2)!
+    const placementEntry = r.history.at(-1)!
+    expect(meldEntry.cards).toEqual([0, 1, 2])
+    expect(meldEntry.groups).toEqual([[0, 1, 2]])
+    expect(placementEntry.text).toMatch(/placed #1$/)
+
+    // Second player plays single card 3 onto [0, 1, 2] -> exact ID and updated group
+    act(second, { type: 'play', card: 3, to: 0, index: 3 })
+    const playEntry = r.history.at(-1)!
+    expect(playEntry.cards).toEqual([3])
+    expect(playEntry.groups).toEqual([[0, 1, 2, 3]])
+
+    // Third player draws -> kept private (no cards or groups)
+    act(third, { type: 'draw' })
+    const drawEntry = r.history.at(-1)!
+    expect(drawEntry.text).toMatch(/drew a card$/)
+    expect(drawEntry.cards).toBeUndefined()
+    expect(drawEntry.groups).toBeUndefined()
   })
 })

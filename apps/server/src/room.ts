@@ -10,6 +10,7 @@ import {
   type Game,
 } from '@thodjod/game-engine'
 import type { Command, RoomView, Timer } from '@thodjod/shared'
+import { playedEntry } from './history.js'
 
 const colors = [
   '#efc68e',
@@ -21,7 +22,7 @@ const colors = [
   '#e8b6cf',
   '#a2d3d6',
 ]
-const grace = 60_000
+const disconnectGrace = 60_000
 export class Refused extends Error {}
 function requireRule(test: unknown, message: string): asserts test {
   if (!test) throw new Refused(message)
@@ -63,8 +64,18 @@ export function newRoom(code: string, now: number): Room {
     touched: now,
   }
 }
-function log(r: Room, at: number, text: string) {
-  r.history.push({ at, text })
+export function normalizeTimer(timer: { seconds: number; mode: string }): Timer {
+  const mode: Timer['mode'] =
+    timer.mode === 'display' || timer.mode === 'warning'
+      ? 'grace'
+      : timer.mode === 'off' || timer.mode === 'grace' || timer.mode === 'auto'
+        ? timer.mode
+        : 'off'
+  return { seconds: timer.seconds, mode }
+}
+type HistoryEntry = RoomView['history'][number]
+function log(r: Room, at: number, entry: string | Omit<HistoryEntry, 'at'>) {
+  r.history.push(typeof entry === 'string' ? { at, text: entry } : { at, ...entry })
   if (r.history.length > 120) r.history.shift()
 }
 export function join(r: Room, name: string, now: number) {
@@ -90,9 +101,9 @@ function transfer(r: Room, now: number, id?: string) {
 function setTimer(r: Room, now: number) {
   r.deadline = r.game?.active && r.timer.mode !== 'off' ? now + r.timer.seconds * 1000 : null
 }
-function updateGame(r: Room, g: Game, now: number, message?: string) {
+function updateGame(r: Room, g: Game, now: number, entry?: string | Omit<HistoryEntry, 'at'>) {
   const previous = r.game
-  if (message) log(r, now, message)
+  if (entry) log(r, now, entry)
   for (const place of g.placements.slice(previous?.placements.length ?? 0)) {
     const player = r.players.find((p) => p.id === place.id)
     if (player) log(r, now, player.name + ' placed #' + place.rank)
@@ -169,6 +180,15 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       log(r, now, target.name + ' was removed')
       break
     }
+    case 'skip': {
+      host()
+      requireRule(g?.active, 'There is no active turn to skip.')
+      requireRule(r.timer.mode === 'grace', 'Skipping is only available in grace mode.')
+      requireRule(r.deadline !== null && r.deadline <= now, 'The turn timer has not expired yet.')
+      const activeSeat = r.players.find((s) => s.id === g.active)!
+      updateGame(r, skip(g, now), now, activeSeat.name + ' was skipped')
+      break
+    }
     case 'end':
       host()
       requireRule(g?.active && g.placements.length, 'A player must finish first.')
@@ -176,14 +196,6 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       break
     default: {
       requireRule(g?.active === actor, 'It is not your turn.')
-      const message = {
-        play: ' played a card',
-        meld: ' played a meld',
-        draw: ' drew a card',
-        move: '',
-        reset: '',
-        undo: '',
-      }[a.type]
       let next: Game
       try {
         next = apply(g, actor, a, now)
@@ -194,7 +206,15 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
             : 'That move is invalid. Check the table and try again.',
         )
       }
-      updateGame(r, next, now, message ? p.name + message : undefined)
+      const entry =
+        a.type === 'play'
+          ? playedEntry(p.name, [a.card], next.board)
+          : a.type === 'meld'
+            ? playedEntry(p.name, a.cards, next.board)
+            : a.type === 'draw'
+              ? p.name + ' drew a card'
+              : undefined
+      updateGame(r, next, now, entry)
     }
   }
   r.recent.push(key)
@@ -202,13 +222,13 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
 }
 function skipAt(r: Room) {
   const seat = r.players.find((p) => p.id === r.game?.active)
-  return seat?.offline != null ? Math.max(r.game!.startedAt, seat.offline) + grace : null
+  return seat?.offline != null ? Math.max(r.game!.startedAt, seat.offline) + disconnectGrace : null
 }
 export function due(r: Room, now: number) {
   const host = r.players.find((s) => s.id === r.host)
   const hostDue =
     host?.offline != null &&
-    host.offline + grace <= now &&
+    host.offline + disconnectGrace <= now &&
     r.players.some((s) => s.offline === null)
   const skipTime = skipAt(r)
   const skipDue = skipTime !== null && skipTime <= now && r.players.some((s) => s.offline === null)

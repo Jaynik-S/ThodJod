@@ -21,7 +21,7 @@ const code = z
   .regex(/^[A-Z0-9]{5}$/)
 const timer = z.strictObject({
   seconds: z.int().min(5).max(3600),
-  mode: z.enum(['off', 'display', 'warning', 'auto']),
+  mode: z.enum(['off', 'grace', 'auto']),
 })
 export type Timer = z.infer<typeof timer>
 export const entrySchema = z.discriminatedUnion('type', [
@@ -54,6 +54,7 @@ const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('transfer'), id }),
   z.strictObject({ type: z.literal('remove'), id }),
   z.strictObject({ type: z.literal('timer'), timer }),
+  z.strictObject({ type: z.literal('skip') }),
   z.strictObject({ type: z.literal('end') }),
   z.strictObject({ type: z.literal('leave') }),
 ])
@@ -80,7 +81,7 @@ export type RoomView = {
     count: number
     rank: number | null
   }[]
-  history: { at: number; text: string }[]
+  history: { at: number; text: string; cards?: number[]; groups?: number[][] }[]
   game: null | {
     board: Group[]
     hand: number[]

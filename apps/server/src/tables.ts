@@ -1,7 +1,18 @@
 import { randomInt } from 'node:crypto'
 import { assertConservation } from '@thodjod/game-engine'
 import type { Entry, Command, RoomView } from '@thodjod/shared'
-import { type Room, Refused, hash, join, execute, view, newRoom, tick, due } from './room.js'
+import {
+  type Room,
+  Refused,
+  hash,
+  join,
+  execute,
+  view,
+  newRoom,
+  tick,
+  due,
+  normalizeTimer,
+} from './room.js'
 import type { Store } from './store.js'
 
 export type Peer = {
@@ -34,6 +45,7 @@ export class Tables {
   async restore() {
     const now = this.clock()
     for (const room of await this.db.load()) {
+      room.timer = normalizeTimer(room.timer)
       if (room.game) assertConservation(room.game)
       const empty = room.players.every((s) => s.offline !== null)
       if (empty && room.touched + this.ttl <= now) room.players = []
