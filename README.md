@@ -8,7 +8,9 @@
 
 2–8 players · 3 decks · 12 cards each
 
-[Quick start](#quick-start) · [How to play](#how-to-play) · [How it works](#how-it-works) · [Deployment](DEPLOYMENT.md)
+**[Play ThodJod on Google Cloud](https://thodjod.duckdns.org/)**
+
+[How to play](#how-to-play) · [How it works](#how-it-works) · [Deployment](DEPLOYMENT.md)
 
 </div>
 
@@ -16,37 +18,13 @@
 
 **ThodJod means breaking and joining.** In this browser game, the whole table is yours to rearrange on your turn. Play the selected 7♦ on the 4♦–6♦ run above, or split a longer run to free a card you need. The first player to empty their hand wins.
 
-## Quick start
+## How to play
 
-Use **Node.js 24**, npm and **PostgreSQL 17**.
-
-1. For a fresh checkout, copy [`.env.example`](.env.example) to `.env`.
-2. Point `DATABASE_URL` at a database where your role can create schemas and tables. Alternatively, replace both `replace_me` values with the same random hex password and run `docker compose up -d db --wait`.
-3. Run the following from the repository root. Startup applies migrations automatically.
-
-```sh
-npm ci
-npm run build
-npm start
-```
-
-Open [localhost:3017](http://localhost:3017) and **Create room**. Try **Join room** in a private window using the five-character code. Regular tabs share a seat.
+Choose **Create room** and share the five-character code. Friends can enter it under **Join room**. To play both seats on one device, use a private window or a second browser profile.
 
 ![Two players in the lobby with the room code, critter picker, seat colors and Start game button](docs/assets/lobby.png)
 
 Pick a critter and color. Once two players are seated, the host can lock the room and press **Start game**. Each player gets 12 private cards. A random player goes first.
-
-<details>
-<summary>Development, Docker and Windows setup</summary>
-
-- **Development** — Run `npm run dev` after `npm ci`. Open [localhost:5173](http://localhost:5173) exactly as shown. Vite proxies WebSockets and the server checks the origin.
-- **Docker only** — Set `POSTGRES_PASSWORD` in `.env` before first launch. Run `docker compose up --build -d`, open [localhost:3017](http://localhost:3017) and use `docker compose stop` when done.
-- **Windows** — Use `npm.cmd` and `npx.cmd` if PowerShell blocks scripts. For an existing `.local/data` cluster, run `pwsh -File scripts/local-db.ps1` and verify both database settings target loopback port 55438. Stop the app before `pwsh -File scripts/local-db.ps1 stop`.
-- **Pooled connections** — Set `DATABASE_URL_UNPOOLED` for direct migrations to the same database. It defaults to `DATABASE_URL`.
-
-</details>
-
-## How to play
 
 A **set** has three or four cards of one rank in different suits. A **run** has at least three consecutive cards of one suit. Aces can go low or high, but K–A–2 cannot wrap around.
 
@@ -73,31 +51,33 @@ A **set** has three or four cards of one rank in different suits. A **run** has 
 
 ## How it works
 
-Play the 7♦ and the [React client](apps/web/src/main.tsx) sends a command with a unique ID and room version. The [Fastify server](apps/server/src/server.ts) accepts Socket.IO connections from the configured origin and checks commands against [Zod schemas](packages/shared/src/index.ts).
+### One server decides each turn
 
-The [room queue](apps/server/src/tables.ts) handles one move at a time. The [game engine](packages/game-engine/src/index.ts) checks the stacks and accounts for all 156 cards. [Drizzle saves the snapshot](apps/server/src/store.ts) in PostgreSQL before the server sends [each player a separate view](apps/server/src/room.ts). Refreshing restores your hand without revealing it to others.
+The React client sends moves over Socket.IO. Each move carries a unique ID and the room version the player saw. The [server](apps/server/src/tables.ts) processes one move at a time per room. It rejects duplicate commands, stale versions and plays from the wrong seat.
 
-Run **one server instance** per database. See the [deployment guide](DEPLOYMENT.md) for HTTPS, WebSocket forwarding, backups and room retention.
+### A shared draft makes splitting possible
 
-<details>
-<summary>Run the checks</summary>
+The [rules engine](packages/game-engine/src/index.ts) runs independently of the UI, network and database. It tracks every physical card across all three decks, so even identical cards stay distinct.
 
-Set `TEST_DATABASE_URL` to a loopback PostgreSQL URL or use a local `DATABASE_URL`. Unset `DATABASE_URL_UNPOOLED` in both your shell and `.env` for these tests. The test server inherits it for migrations.
+- **Start** — The engine saves the board as it stood at the beginning of the turn.
+- **Rearrange** — Everyone sees the working board as stacks move. A pair can sit on its own while you find its third card. **Undo** steps back one edit. **Reset turn** restores the starting board.
+- **Finish** — A play or draw passes the turn only if every resulting stack is valid. That layout becomes the next turn’s starting board. A rejected move leaves the draft intact.
 
-```sh
-npm run check
-npm test
-npm run build
-npx playwright install chromium --only-shell
-npm run e2e
-```
+### One room, a different view for each player
 
-[Playwright](e2e/game.spec.ts) runs the app on port 39471, cleans up its temporary schema and saves screenshots in `test-results/`. See [CI](.github/workflows/check.yml) for Linux setup.
+The server saves each accepted change, including draft edits, to PostgreSQL before broadcasting it. It builds a [separate view for each seat](apps/server/src/room.ts). You see the board, public history and everyone’s card counts. Only your own hand comes through.
 
-</details>
+A token in your browser lets you reclaim your seat after a refresh. After a restart, the server reloads saved rooms and checks their deadlines.
+
+The server keeps time for everyone. At zero, it rolls back the draft and draws a card unless grace is enabled. With grace, the host can skip the turn instead.
+
+### Live deployment
+
+
+A Google Compute Engine VM runs one Node.js container. Caddy handles HTTPS and forwards web requests and WebSocket connections to Fastify. Neon hosts PostgreSQL. Keeping one app instance gives each room a single queue and clock. See the [deployment guide](DEPLOYMENT.md) for configuration and backups.
 
 ## License and credits
 
-The repository includes no root license file. The [package manifest](package.json) marks the project private and declares no license.
+ThodJod is released under the [MIT License](LICENSE).
 
 ThodJod pairs its [Fault Line mark](apps/web/public/fault-line.svg) and [critter avatars](apps/web/src/shell/PlayerAvatar.tsx) with [Lucide icons](https://lucide.dev/).
