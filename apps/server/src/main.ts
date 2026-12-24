@@ -1,6 +1,7 @@
 import { server } from './server.js'
 const {
   DATABASE_URL,
+  DATABASE_URL_UNPOOLED,
   ORIGIN,
   ROOM_TTL_HOURS = '24',
   PORT = '3017',
@@ -15,6 +16,7 @@ const ttl = Number(ROOM_TTL_HOURS) * 3600000
 if (!Number.isFinite(ttl) || ttl <= 0) throw new Error('Invalid ROOM_TTL_HOURS')
 const { app, close } = await server({
   url: DATABASE_URL,
+  migrationUrl: DATABASE_URL_UNPOOLED,
   origin: new URL(ORIGIN || (serveBuild ? 'http://localhost:' + PORT : 'http://localhost:5173'))
     .origin,
   ttl,

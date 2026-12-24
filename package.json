@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "dependencies": {},
+  "dependencies": {
+    "@neon/config": "^1.19.0",
+    "@neon/env": "^2.1.32"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -33,10 +36,10 @@
     "concurrently": "^9",
     "esbuild": "^0.27",
     "fast-check": "^4",
+    "prettier": "^3",
     "tsx": "^4",
     "typescript": "^5.9",
     "vite": "^7",
-    "vitest": "^4",
-    "prettier": "^3"
+    "vitest": "^4"
   }
 }

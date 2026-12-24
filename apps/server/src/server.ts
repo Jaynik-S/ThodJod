@@ -15,6 +15,7 @@ import { store } from './store.js'
 
 export async function server(config: {
   url: string
+  migrationUrl?: string
   origin: string
   ttl?: number
   staticFiles?: boolean
@@ -22,7 +23,16 @@ export async function server(config: {
   const app = Fastify({ logger: false })
   const db = store(config.url)
   const tables = new Tables(db, config.ttl)
-  await db.migrate()
+  if (config.migrationUrl && config.migrationUrl !== config.url) {
+    const migrator = store(config.migrationUrl)
+    try {
+      await migrator.migrate()
+    } finally {
+      await migrator.close()
+    }
+  } else {
+    await db.migrate()
+  }
   await tables.restore()
   await app.register(helmet, {
     contentSecurityPolicy: {
