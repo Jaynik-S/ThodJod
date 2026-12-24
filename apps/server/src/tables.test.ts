@@ -61,6 +61,64 @@ async function setup() {
   }
 }
 
+describe('seat appearance', () => {
+  it('validates partial updates and rejects empty, unknown and targeted changes', () => {
+    const valid = (fields: object) =>
+      commandSchema.safeParse({
+        id: randomUUID(),
+        version: 0,
+        action: { type: 'appearance', ...fields },
+      }).success
+    expect(valid({ avatar: 'duck' })).toBe(true)
+    expect(valid({ color: '#dfcd87' })).toBe(true)
+    for (const fields of [
+      {},
+      { avatar: 'lion' },
+      { color: '#abcdef' },
+      { avatar: 'fox', id: randomUUID() },
+    ])
+      expect(valid(fields)).toBe(false)
+  })
+  it('assigns eight distinct pairs around custom choices', () => {
+    const room = newRoom('CHIPS', 0)
+    const { seat } = join(room, 'Alex', 0)
+    execute(
+      room,
+      seat.id,
+      {
+        id: randomUUID(),
+        version: 0,
+        action: { type: 'appearance', avatar: 'cat', color: '#dfcd87' },
+      },
+      0,
+    )
+    for (let i = 1; i < 8; i++) join(room, String(i), 0)
+    expect(new Set(room.players.map((p) => p.color)).size).toBe(8)
+    expect(new Set(room.players.map((p) => p.avatar)).size).toBe(8)
+  })
+  it('broadcasts only the caller’s changes and refuses conflicts atomically or after start', async () => {
+    const { host, other, send, start } = await setup()
+    await send(other, { type: 'appearance', avatar: 'duck', color: '#dfcd87' })
+    expect(host.room.players[1]).toMatchObject({ avatar: 'duck', color: '#dfcd87' })
+    await expect(
+      send(host, { type: 'appearance', avatar: 'cat', color: '#dfcd87' }),
+    ).rejects.toThrow(/color/)
+    await expect(send(host, { type: 'appearance', avatar: 'duck' })).rejects.toThrow(/critter/)
+    expect(host.room.players[0]).toMatchObject({ avatar: 'fox', color: '#efc68e' })
+    await start()
+    await expect(send(other, { type: 'appearance', avatar: 'bear' })).rejects.toThrow(/lobby/)
+  })
+  it('fills missing avatars on restore without reclaiming existing selections', async () => {
+    const { saved, open, host, resume } = await setup()
+    Reflect.deleteProperty(saved().players[0]!, 'avatar')
+    saved().players[1]!.avatar = 'fox'
+    const server = open()
+    await server.restore()
+    await resume(host, server)
+    expect(host.room.players.map((p) => p.avatar)).toEqual(['bear', 'fox'])
+  })
+})
+
 describe('authoritative room commands', () => {
   it('authenticates seats and publishes only public metadata and the recipient hand', async () => {
     const { tables, host, other, start, send, active, resume, saved } = await setup()

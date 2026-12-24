@@ -4,6 +4,33 @@ export const rank = (id: number) => (id % 13) + 1
 export const suit = (id: number) => Math.floor(id / 13) % 4
 export type Group = { x: number; y: number; cards: number[] }
 
+export const avatars = [
+  'fox',
+  'bear',
+  'owl',
+  'frog',
+  'cat',
+  'bunny',
+  'duck',
+  'penguin',
+  'dog',
+  'otter',
+  'hedgehog',
+  'koala',
+] as const
+export type Avatar = (typeof avatars)[number]
+export const playerColors = {
+  Honey: '#efc68e',
+  Blush: '#eab2a2',
+  Sky: '#acc9e5',
+  Sage: '#a9d3bf',
+  Lavender: '#d4bde5',
+  Ochre: '#dfcd87',
+  Rose: '#e8b6cf',
+  Teal: '#a2d3d6',
+} as const
+export type PlayerColor = (typeof playerColors)[keyof typeof playerColors]
+
 const card = z.int().min(0).max(155)
 const index = z.int().min(0).max(156)
 const id = z.uuid()
@@ -48,6 +75,13 @@ const gameActions = [
 export type GameAction = z.infer<(typeof gameActions)[number]>
 const actionSchema = z.discriminatedUnion('type', [
   ...gameActions,
+  z
+    .strictObject({
+      type: z.literal('appearance'),
+      avatar: z.enum(avatars).optional(),
+      color: z.enum(playerColors).optional(),
+    })
+    .refine((a) => a.avatar !== undefined || a.color !== undefined),
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({ type: z.literal('lock'), locked: z.boolean() }),
   z.strictObject({ type: z.literal('kick'), id }),
@@ -76,7 +110,8 @@ export type RoomView = {
   players: {
     id: string
     name: string
-    color: string
+    color: PlayerColor
+    avatar: Avatar
     connected: boolean
     count: number
     rank: number | null

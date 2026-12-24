@@ -11,6 +11,7 @@ import {
   newRoom,
   tick,
   due,
+  restoreAvatars,
   normalizeTimer,
 } from './room.js'
 import type { Store } from './store.js'
@@ -45,6 +46,7 @@ export class Tables {
   async restore() {
     const now = this.clock()
     for (const room of await this.db.load()) {
+      restoreAvatars(room)
       room.timer = normalizeTimer(room.timer)
       if (room.game) assertConservation(room.game)
       const empty = room.players.every((s) => s.offline !== null)

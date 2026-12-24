@@ -9,19 +9,18 @@ import {
   validBoard,
   type Game,
 } from '@thodjod/game-engine'
-import type { Command, RoomView, Timer } from '@thodjod/shared'
+import {
+  avatars,
+  playerColors,
+  type Avatar,
+  type PlayerColor,
+  type Command,
+  type RoomView,
+  type Timer,
+} from '@thodjod/shared'
 import { playedEntry } from './history.js'
 
-const colors = [
-  '#efc68e',
-  '#eab2a2',
-  '#acc9e5',
-  '#a9d3bf',
-  '#d4bde5',
-  '#dfcd87',
-  '#e8b6cf',
-  '#a2d3d6',
-]
+const colors = Object.values(playerColors)
 const disconnectGrace = 60_000
 export class Refused extends Error {}
 function requireRule(test: unknown, message: string): asserts test {
@@ -30,7 +29,8 @@ function requireRule(test: unknown, message: string): asserts test {
 export type Seat = {
   id: string
   name: string
-  color: string
+  color: PlayerColor
+  avatar: Avatar
   digest: string
   offline: number | null
 }
@@ -78,6 +78,14 @@ function log(r: Room, at: number, entry: string | Omit<HistoryEntry, 'at'>) {
   r.history.push(typeof entry === 'string' ? { at, text: entry } : { at, ...entry })
   if (r.history.length > 120) r.history.shift()
 }
+function unusedAvatar(room: Room) {
+  return avatars.find((avatar) => !room.players.some((p) => p.avatar === avatar))!
+}
+
+export function restoreAvatars(room: Room) {
+  for (const seat of room.players) seat.avatar ??= unusedAvatar(room)
+}
+
 export function join(r: Room, name: string, now: number) {
   requireRule(!r.game && !r.locked, 'This room is closed to new players.')
   requireRule(r.players.length < 8, 'This table is full.')
@@ -87,7 +95,14 @@ export function join(r: Room, name: string, now: number) {
   )
   const token = randomBytes(32).toString('hex')
   const color = colors.find((c) => !r.players.some((p) => p.color === c))!
-  const seat: Seat = { name, color, id: randomUUID(), digest: hash(token), offline: null }
+  const seat: Seat = {
+    name,
+    color,
+    avatar: unusedAvatar(r),
+    id: randomUUID(),
+    digest: hash(token),
+    offline: null,
+  }
   r.players.push(seat)
   r.host ||= seat.id
   log(r, now, name + ' joined')
@@ -122,6 +137,16 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
     g = r.game
   const host = () => requireRule(r.host === actor, 'Only the host can do that.')
   switch (a.type) {
+    case 'appearance':
+      requireRule(!g, 'Appearance can only change in the lobby.')
+      requireRule(
+        !r.players.some((s) => s !== p && s.avatar === a.avatar),
+        'That critter is taken.',
+      )
+      requireRule(!r.players.some((s) => s !== p && s.color === a.color), 'That color is taken.')
+      p.avatar = a.avatar ?? p.avatar
+      p.color = a.color ?? p.color
+      break
     case 'leave':
       if (g) {
         p.offline = now
@@ -262,10 +287,11 @@ export function view(r: Room, me: string, now: number): RoomView {
     locked: r.locked,
     timer: r.timer,
     history: r.history,
-    players: r.players.map(({ id, name, color, offline }) => ({
+    players: r.players.map(({ id, name, color, avatar, offline }) => ({
       id,
       name,
       color,
+      avatar,
       connected: offline === null,
       count: g?.hands[id]?.length ?? 0,
       rank: g?.placements.find((p) => p.id === id)?.rank ?? null,

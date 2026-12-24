@@ -20,8 +20,24 @@ function makeRoom(
     locked: false,
     timer: { seconds: 60, mode: 'off' },
     players: [
-      { id: 'p1', name: 'Alex', color: '#efc68e', connected: true, count: hand.length, rank: null },
-      { id: 'p2', name: 'Maya', color: '#eab2a2', connected: true, count: 10, rank: null },
+      {
+        id: 'p1',
+        name: 'Alex',
+        avatar: 'fox',
+        color: '#efc68e',
+        connected: true,
+        count: hand.length,
+        rank: null,
+      },
+      {
+        id: 'p2',
+        name: 'Maya',
+        avatar: 'bear',
+        color: '#eab2a2',
+        connected: true,
+        count: 10,
+        rank: null,
+      },
     ],
     history,
     game:
