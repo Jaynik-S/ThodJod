@@ -1,21 +1,22 @@
 :root {
-  --cream: #f5ead9;
-  --ink: #402c24;
-  --accent: #9b412b;
+  --cream: #f9edda;
+  --ink: #40231b;
+  --accent: #ad4126;
   --clay: #bf9478;
   --paper: #fffaf1;
   --red: #b93424;
   --gold: #b98740;
+  --brand-gold: #eba65d;
 
   --surface-canvas: #b1866b;
   --surface-canvas-deep: #9c7157;
-  --surface-control: #f8f0e4;
-  --ink-muted: rgba(64, 44, 36, 0.66);
-  --ink-subtle: rgba(64, 44, 36, 0.46);
-  --line-subtle: rgba(64, 44, 36, 0.14);
-  --line-strong: rgba(64, 44, 36, 0.24);
-  --shadow-soft: 0 10px 30px rgba(64, 44, 36, 0.12), 0 2px 6px rgba(64, 44, 36, 0.08);
-  --shadow-card: 0 18px 44px rgba(45, 28, 20, 0.18), 0 2px 8px rgba(45, 28, 20, 0.1);
+  --surface-control: #fdf4e7;
+  --ink-muted: rgba(64, 35, 27, 0.66);
+  --ink-subtle: rgba(64, 35, 27, 0.46);
+  --line-subtle: rgba(64, 35, 27, 0.14);
+  --line-strong: rgba(64, 35, 27, 0.24);
+  --shadow-soft: 0 10px 30px rgba(64, 35, 27, 0.12), 0 2px 6px rgba(64, 35, 27, 0.08);
+  --shadow-card: 0 18px 44px rgba(45, 24, 18, 0.18), 0 2px 8px rgba(45, 24, 18, 0.1);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-serif: Georgia, 'Times New Roman', Times, serif;
 }

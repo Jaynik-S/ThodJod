@@ -21,7 +21,7 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 
 .wordmark {
@@ -53,7 +53,7 @@
 
 .headerBtn:hover {
   background: var(--paper);
-  border-color: rgba(64, 44, 36, 0.34);
+  border-color: rgba(64, 35, 27, 0.34);
 }
 
 .canvas {
@@ -97,6 +97,7 @@
 }
 
 .title {
+  text-wrap: balance;
   font-family: var(--font-serif);
   font-weight: 400;
   font-size: clamp(34px, 4.4vw, 54px);
@@ -124,7 +125,7 @@
 .card {
   background: var(--paper);
   color: var(--ink);
-  border: 1px solid rgba(64, 44, 36, 0.14);
+  border: 1px solid rgba(64, 35, 27, 0.14);
   border-radius: 16px;
   box-shadow: var(--shadow-card);
   padding: clamp(22px, 3vw, 30px);
@@ -166,7 +167,7 @@
   background: var(--paper);
   color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(64, 44, 36, 0.12);
+  box-shadow: 0 1px 3px rgba(64, 35, 27, 0.12);
 }
 
 .form {
@@ -220,7 +221,7 @@
 .input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(155, 65, 43, 0.14);
+  box-shadow: 0 0 0 3px rgba(173, 65, 38, 0.14);
 }
 
 .inputError {
@@ -255,7 +256,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 2px 6px rgba(155, 65, 43, 0.24);
+  box-shadow: 0 2px 6px rgba(173, 65, 38, 0.24);
   transition:
     background-color 140ms ease,
     transform 120ms ease,
@@ -263,7 +264,7 @@
 }
 
 .submitBtn:hover:not(:disabled) {
-  background: #873724;
+  background: #923620;
 }
 
 .submitBtn:active:not(:disabled) {

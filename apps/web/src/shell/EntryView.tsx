@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AlertCircle, BookOpen, Loader2, WifiOff, X } from 'lucide-react'
 import type { Entry } from '@thodjod/shared'
-import { SpadeCrest } from './BrandMark'
+import { FaultLineMark } from './BrandMark'
 import {
   MAX_NAME_LENGTH,
   ROOM_CODE_LENGTH,
@@ -66,7 +66,7 @@ export function EntryView({
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.brand}>
-          <SpadeCrest size={22} />
+          <FaultLineMark size={28} variant="light" />
           <span className={styles.wordmark}>ThodJod</span>
         </div>
         <button type="button" className={styles.headerBtn} onClick={onOpenRules}>
@@ -80,10 +80,10 @@ export function EntryView({
           <section className={styles.intro} aria-labelledby="entry-heading">
             <span className={styles.kicker}>Private Card Table</span>
             <h1 id="entry-heading" className={styles.title}>
-              Gather around the table.
+              Split the stacks. Make them whole.
             </h1>
             <p className={styles.lead}>
-              Split runs, join sets and be the first to empty your hand.
+              Rearrange the cards on the table and be the first to empty your hand.
             </p>
             <div className={styles.facts}>
               <span>2–8 players</span>

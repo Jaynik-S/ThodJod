@@ -1,18 +1,27 @@
-export function SpadeCrest({ size = 24 }: { size?: number }) {
+export function FaultLineMark({
+  size = 24,
+  variant = 'light',
+}: {
+  size?: number
+  variant?: 'light' | 'dark'
+}) {
+  const upperFill = variant === 'dark' ? 'var(--cream, #f9edda)' : 'var(--accent, #ad4126)'
+  const lowerFill = variant === 'dark' ? 'var(--brand-gold, #eba65d)' : 'var(--ink, #40231b)'
+
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 100 100"
       fill="none"
       aria-hidden="true"
       style={{ display: 'block', flexShrink: 0 }}
     >
+      <path d="M50 2 Q61 15 83 34 L62 34 41 49 41 34 17 34 Q39 15 50 2Z" fill={upperFill} />
       <path
-        d="M12 2.2C8.6 6.4 3.4 9.7 3.4 14.1C3.4 17.5 6.1 19.6 9 19.1C10.2 18.9 11.1 18.2 11.5 17.3C11.4 19.2 10.6 20.8 8.9 21.8H15.1C13.4 20.8 12.6 19.2 12.5 17.3C12.9 18.2 13.8 18.9 15 19.1C17.9 19.6 20.6 17.5 20.6 14.1C20.6 9.7 15.4 6.4 12 2.2Z"
-        fill="var(--accent)"
+        d="M10 43H32V66L65 43H90C110 70 76 92 56 73Q57 87 68 97H32Q43 87 44 73C24 92 -10 70 10 43Z"
+        fill={lowerFill}
       />
-      <path d="M12 9.2L13.7 12L12 14.8L10.3 12L12 9.2Z" fill="var(--cream)" />
     </svg>
   )
 }

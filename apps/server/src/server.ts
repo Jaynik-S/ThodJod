@@ -57,7 +57,7 @@ export async function server(config: {
     const root = 'apps/web/dist/'
     // Register only the files emitted by this build. Requests never supply a disk path.
     const assets = (await readdir(root + 'assets')).filter((file) => /\.(js|css)$/.test(file))
-    for (const file of ['index.html', 'spade.svg', ...assets.map((name) => 'assets/' + name)]) {
+    for (const file of ['index.html', 'fault-line.svg', ...assets.map((name) => 'assets/' + name)]) {
       const body = await readFile(root + file)
       const mime = file.endsWith('.js')
         ? 'text/javascript'

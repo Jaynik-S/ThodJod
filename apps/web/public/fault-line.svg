@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <style>
+    .upper { fill: #AD4126; }
+    .lower { fill: #40231B; }
+    @media (prefers-color-scheme: dark) {
+      .upper { fill: #F9EDDA; }
+      .lower { fill: #EBA65D; }
+    }
+  </style>
+  <path class="upper" d="M50 2 Q61 15 83 34 L62 34 41 49 41 34 17 34 Q39 15 50 2Z"/>
+  <path class="lower" d="M10 43H32V66L65 43H90C110 70 76 92 56 73Q57 87 68 97H32Q43 87 44 73C24 92 -10 70 10 43Z"/>
+</svg>

@@ -2,7 +2,7 @@ import { PlayerAvatar } from './PlayerAvatar'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Crown, History, SlidersHorizontal, WifiOff } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
-import { MiniCardsIcon, SpadeCrest } from './BrandMark'
+import { FaultLineMark, MiniCardsIcon } from './BrandMark'
 import { copyToClipboard, ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
@@ -52,7 +52,7 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
     <header className={`${styles.header} ${isMyTurn ? styles.headerOwnTurn : ''}`}>
       <div className={styles.left}>
         <div className={styles.brand}>
-          <SpadeCrest size={30} />
+          <FaultLineMark size={30} variant="dark" />
           <span className={styles.wordmark}>ThodJod</span>
         </div>
         <span className={styles.divider} aria-hidden="true" />

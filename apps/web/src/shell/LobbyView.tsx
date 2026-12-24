@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Action, RoomView } from '@thodjod/shared'
-import { SpadeCrest } from './BrandMark'
+import { FaultLineMark } from './BrandMark'
 import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
 import styles from './LobbyView.module.css'
 
@@ -69,7 +69,7 @@ export function LobbyView({
       <header className={styles.header}>
         <div className={styles.left}>
           <div className={styles.brand}>
-            <SpadeCrest size={22} />
+            <FaultLineMark size={28} variant="light" />
             <span className={styles.wordmark}>ThodJod</span>
           </div>
           <span className={styles.divider} aria-hidden="true" />

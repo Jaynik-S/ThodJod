@@ -138,7 +138,7 @@ test.afterAll(async () => {
 test('a full table keeps compact critters and the active player badge', async ({ browser }) => {
   const host = await restore(browser, eight)
   const guest = await restore(browser, eight, 1)
-  const badges = host.locator('header svg[viewBox="0 0 100 100"]')
+  const badges = host.locator('header li svg[viewBox="0 0 100 100"]')
   await expect(badges).toHaveCount(8)
   await expect(badges.last()).toBeInViewport({ ratio: 1 })
   await expect(badges.first()).toHaveCSS('width', '28px')
@@ -158,6 +158,13 @@ test('two browsers create, join, draw privately, reload and switch turns', async
 }) => {
   const b = await browser.newPage()
   await page.goto(origin)
+  await expect(
+    page.getByRole('heading', { name: 'Split the stacks. Make them whole.' }),
+  ).toBeVisible()
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/fault-line.svg')
+  const icon = await page.request.get(origin + '/fault-line.svg')
+  expect(icon.ok()).toBe(true)
+  expect(icon.headers()['content-type']).toContain('image/svg+xml')
   await page.screenshot({ path: test.info().outputPath('entry.png') })
   await page.locator('#entry-name').fill('Alex Morgan')
   await page.getByRole('button', { name: 'Create room' }).click()

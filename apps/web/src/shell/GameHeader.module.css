@@ -1,8 +1,9 @@
 .header {
   flex: 0 0 75px;
   height: 75px;
-  background: var(--cream);
-  border-bottom: 1px solid var(--line-subtle);
+  background: var(--ink);
+  color: var(--cream);
+  border-bottom: 1px solid rgba(249, 237, 218, 0.12);
   padding: 0 clamp(16px, 3.85vw, 56px);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -16,9 +17,14 @@
     box-shadow 180ms ease;
 }
 
+.header :focus-visible {
+  outline: 2px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+
 .headerOwnTurn {
-  border-bottom-color: rgba(155, 65, 43, 0.32);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  border-bottom-color: rgba(235, 166, 93, 0.55);
+  box-shadow: inset 0 -2px 0 var(--brand-gold);
 }
 
 .left {
@@ -31,8 +37,8 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  color: var(--ink);
+  gap: 10px;
+  color: var(--cream);
   white-space: nowrap;
 }
 
@@ -43,13 +49,13 @@
   font-size: 27px;
   line-height: 1;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--cream);
 }
 
 .divider {
   width: 1px;
   height: 18px;
-  background: var(--line-subtle);
+  background: rgba(249, 237, 218, 0.22);
   flex-shrink: 0;
 }
 
@@ -61,21 +67,21 @@
   padding: 0 7px;
   border-radius: 6px;
   font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--brand-gold);
   transition:
     background-color 140ms ease,
     color 140ms ease;
 }
 
 .codeBtn:hover {
-  background: rgba(64, 44, 36, 0.06);
-  color: var(--ink);
+  background: rgba(249, 237, 218, 0.1);
+  color: var(--cream);
 }
 
 .codeCopied {
-  color: var(--accent);
+  color: var(--cream);
 }
 
 .opponentsWrap {
@@ -129,7 +135,7 @@
 }
 
 .opponentWaiting {
-  opacity: 0.78;
+  opacity: 0.84;
 }
 
 .opponentWaiting:hover {
@@ -138,18 +144,18 @@
 
 .opponentActive {
   background: var(--paper);
-  border-color: var(--accent);
+  border-color: var(--brand-gold);
   box-shadow:
-    0 3px 9px rgba(64, 44, 36, 0.11),
-    0 0 0 2px rgba(155, 65, 43, 0.12);
+    0 3px 10px rgba(20, 10, 6, 0.34),
+    0 0 0 1.5px rgba(235, 166, 93, 0.35);
 }
 
 .opponentOwnActive {
   background: var(--paper);
-  border-color: var(--accent);
+  border-color: var(--brand-gold);
   box-shadow:
-    0 3px 11px rgba(155, 65, 43, 0.18),
-    0 0 0 2.5px rgba(155, 65, 43, 0.2);
+    0 3px 12px rgba(20, 10, 6, 0.4),
+    0 0 0 2.5px rgba(235, 166, 93, 0.45);
 }
 
 .opponentActive::after,
@@ -174,12 +180,12 @@
 
 .opponentOffline .avatar {
   opacity: 0.52;
-  outline: 1.5px dashed var(--ink-subtle);
+  outline: 1.5px dashed rgba(249, 237, 218, 0.42);
   outline-offset: 2px;
 }
 
 .opponentOffline .name {
-  color: var(--ink-muted);
+  color: rgba(249, 237, 218, 0.68);
 }
 
 .avatar {
@@ -192,7 +198,7 @@
   font-weight: 700;
   line-height: 1;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(64, 44, 36, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(249, 237, 218, 0.16);
   transition: box-shadow 160ms ease;
 }
 
@@ -220,7 +226,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
-  color: var(--ink);
+  color: var(--cream);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -241,6 +247,10 @@
   text-overflow: clip;
   font-weight: 700;
   color: var(--ink);
+}
+
+.opponentActive.opponentOffline .name {
+  color: var(--ink-muted);
 }
 
 .opponentOwnActive .name {
@@ -288,7 +298,7 @@
   gap: 5px;
   font-size: 12.5px;
   line-height: 1.25;
-  color: var(--ink-muted);
+  color: rgba(249, 237, 218, 0.78);
   white-space: nowrap;
 }
 
@@ -298,17 +308,36 @@
 }
 
 .subRank {
-  color: var(--ink);
+  color: var(--cream);
   font-weight: 600;
 }
 
 .rankIcon {
-  color: var(--gold);
+  color: var(--brand-gold);
   flex-shrink: 0;
 }
 
 .subOffline {
+  color: rgba(249, 237, 218, 0.66);
+}
+
+.opponentActive .sub,
+.opponentOwnActive .sub {
   color: var(--ink-muted);
+}
+
+.opponentActive .subRank,
+.opponentOwnActive .subRank {
+  color: var(--ink);
+}
+
+.opponentActive .rankIcon,
+.opponentOwnActive .rankIcon {
+  color: var(--gold);
+}
+
+.opponentActive.opponentOffline .avatar {
+  outline-color: var(--ink-subtle);
 }
 
 .toolbar {
@@ -327,13 +356,13 @@
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--cream);
   white-space: nowrap;
   transition: background-color 140ms ease;
 }
 
 .ghostBtn:hover:not(:disabled) {
-  background: rgba(64, 44, 36, 0.06);
+  background: rgba(249, 237, 218, 0.1);
 }
 
 .outlineBtn {
@@ -345,9 +374,9 @@
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--ink);
-  background: var(--surface-control);
-  border: 1px solid var(--line-strong);
+  color: var(--cream);
+  background: rgba(249, 237, 218, 0.08);
+  border: 1px solid rgba(249, 237, 218, 0.28);
   white-space: nowrap;
   transition:
     background-color 140ms ease,
@@ -355,8 +384,8 @@
 }
 
 .outlineBtn:hover:not(:disabled) {
-  background: var(--paper);
-  border-color: rgba(64, 44, 36, 0.34);
+  background: rgba(249, 237, 218, 0.16);
+  border-color: rgba(249, 237, 218, 0.48);
 }
 
 .srOnly {
@@ -433,7 +462,7 @@
     grid-column: 1 / -1;
     grid-row: 2;
     justify-content: flex-start;
-    border-top: 1px solid rgba(64, 44, 36, 0.08);
+    border-top: 1px solid rgba(249, 237, 218, 0.12);
     padding: 6px 2px 4px;
   }
 
@@ -480,5 +509,16 @@
 
   .btnLabel {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand,
+  .left {
+    gap: 5px;
+  }
+
+  .codeBtn {
+    padding: 0 3px;
   }
 }

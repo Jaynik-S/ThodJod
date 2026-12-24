@@ -1,6 +1,10 @@
-# ThodJod
+# <img src="apps/web/public/fault-line.svg" width="32" height="32" alt=""> ThodJod
 
-A shared card table for 2–8 people. One Node.js process serves the web build, owns the live rooms and saves every accepted change to PostgreSQL. There are no external runtime services beyond the database.
+**Split the stacks. Make them whole.**
+
+ThodJod means breaking and joining. At a private table for 2–8 players, you can split a run, move cards between stacks and build new sets. Leave every stack valid and race to empty your hand first.
+
+One Node.js process serves the web build, owns the live rooms and saves every accepted change to PostgreSQL. There are no external runtime services beyond the database.
 
 ## Run locally
 
