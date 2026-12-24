@@ -24,36 +24,6 @@ export function ordinal(n: number): string {
   }
 }
 
-export function initial(name: string): string {
-  const trimmed = name.trim()
-  if (!trimmed) return '?'
-  const first = Array.from(trimmed)[0]
-  return first ? first.toUpperCase() : '?'
-}
-
-export function contrastInk(hex: string): string {
-  const clean = hex.trim().replace(/^#/, '')
-  let r = 200
-  let g = 180
-  let b = 160
-  if (clean.length === 3) {
-    r = parseInt(clean[0] + clean[0], 16)
-    g = parseInt(clean[1] + clean[1], 16)
-    b = parseInt(clean[2] + clean[2], 16)
-  } else if (clean.length === 6) {
-    r = parseInt(clean.slice(0, 2), 16)
-    g = parseInt(clean.slice(2, 4), 16)
-    b = parseInt(clean.slice(4, 6), 16)
-  }
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '#402c24'
-  const toLinear = (c: number) => {
-    const s = c / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  }
-  const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
-  return lum > 0.36 ? '#402c24' : '#fffaf1'
-}
-
 export function validateName(raw: string): string | null {
   const normalized = raw.normalize('NFKC').trim()
   if (normalized.length < 1) return 'Enter a display name.'

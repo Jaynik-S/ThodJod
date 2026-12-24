@@ -88,6 +88,19 @@ function fixture(code: string, crowded = false) {
   r.version = 1
   return { r, seats }
 }
+function fullTable() {
+  const now = Date.now()
+  const r = newRoom('EIGHT', now)
+  const seats = ['Maya', 'Arjun', 'Priya', 'Leo', 'Sana', 'Dev', 'Nina', 'Sam'].map((name) =>
+    join(r, name, now),
+  )
+  const host = seats[0]!.seat.id
+  execute(r, host, { id: randomUUID(), version: 0, action: { type: 'start' } }, now)
+  r.game!.active = host
+  r.version = 1
+  return { r, seats }
+}
+const eight = fullTable()
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
@@ -108,6 +121,7 @@ async function restore(browser: Browser, fixture: typeof split, seat = 0) {
 test.beforeAll(async () => {
   await pool.query('CREATE SCHEMA ' + schema)
   await db.migrate()
+  await db.save(eight.r)
   await db.save(split.r)
   await db.save(crowd.r)
   await db.save(finish.r)
@@ -121,6 +135,23 @@ test.afterAll(async () => {
   await pool.query('DROP SCHEMA ' + schema + ' CASCADE')
   await pool.end()
 })
+test('a full table keeps compact critters and the active player badge', async ({ browser }) => {
+  const host = await restore(browser, eight)
+  const guest = await restore(browser, eight, 1)
+  const badges = host.locator('header svg[viewBox="0 0 100 100"]')
+  await expect(badges).toHaveCount(8)
+  await expect(badges.last()).toBeInViewport({ ratio: 1 })
+  await expect(badges.first()).toHaveCSS('width', '28px')
+  await expect(guest.locator('svg[viewBox="0 0 100 100"][class*="turnAvatar"]')).toHaveCSS(
+    'width',
+    '24px',
+  )
+  await host.screenshot({ path: test.info().outputPath('eight.png') })
+  await guest.screenshot({ path: test.info().outputPath('turn.png') })
+  await host.close()
+  await guest.close()
+})
+
 test('two browsers create, join, draw privately, reload and switch turns', async ({
   page,
   browser,
@@ -139,6 +170,16 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   await b.locator('#entry-code').fill(code)
   await b.getByRole('button', { name: 'Join room' }).click()
   await expect(start).toBeEnabled()
+  const critters = page.getByRole('group', { name: 'Critter' })
+  await expect(critters.getByRole('button')).toHaveCount(12)
+  await expect(page.getByRole('group', { name: 'Seat color' }).getByRole('button')).toHaveCount(8)
+  await expect(critters.getByRole('button', { name: /Bear/ })).toBeDisabled()
+  await critters.getByRole('button', { name: 'Duck' }).press('Enter')
+  await expect(b.getByRole('button', { name: /Duck.*Alex/ })).toBeDisabled()
+  await page.getByRole('button', { name: 'Ochre' }).click()
+  await expect(b.getByRole('button', { name: /Ochre.*Alex/ })).toBeDisabled()
+  await expect(b.getByRole('button', { name: 'Honey' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Duck', pressed: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('lobby.png') })
   await start.click()
   for (const p of [page, b]) await expect(p.locator('[data-card]')).toHaveCount(12)
@@ -278,15 +319,18 @@ test('a finisher stays at the table and the host can end after first place', asy
   const end = page.getByRole('button', { name: 'End game' })
   await menu.click()
   await expect(end).toBeDisabled()
+  await page.screenshot({ path: test.info().outputPath('menu.png'), animations: 'disabled' })
   await page.keyboard.press('Escape')
   for (const id of [43, 44, 45]) await card(page, id).click()
   await page.getByRole('button', { name: /^play/i }).click()
   await expect(page.getByText('You finished 1st')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('finish.png'), animations: 'disabled' })
   await expect(draw(other)).toBeEnabled()
   await menu.click()
   await end.click()
   for (const viewer of [page, other])
     await expect(viewer.getByText('Final standings', { exact: true })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('standings.png'), animations: 'disabled' })
   await page.close()
   await other.close()
 })

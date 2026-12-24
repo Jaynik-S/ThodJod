@@ -206,7 +206,7 @@ export function EntryView({
                 </div>
               )}
 
-              <p className={styles.note}>Seat colors are assigned automatically.</p>
+              <p className={styles.note}>Choose your critter and color in the lobby.</p>
 
               <button
                 type="submit"

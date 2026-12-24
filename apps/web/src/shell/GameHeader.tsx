@@ -1,8 +1,9 @@
+import { PlayerAvatar } from './PlayerAvatar'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Crown, History, SlidersHorizontal, WifiOff } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
 import { MiniCardsIcon, SpadeCrest } from './BrandMark'
-import { contrastInk, copyToClipboard, initial, ordinal } from './utils'
+import { copyToClipboard, ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
 type GameHeaderProps = {
@@ -80,16 +81,7 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
               aria-label={`${me.name}, your turn, ${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
               title={`${me.name} · Your turn · ${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
             >
-              <span
-                className={styles.avatar}
-                style={{
-                  backgroundColor: me.color,
-                  color: contrastInk(me.color),
-                }}
-                aria-hidden="true"
-              >
-                {initial(me.name)}
-              </span>
+              <PlayerAvatar className={styles.avatar} player={me} />
 
               <div className={styles.meta}>
                 <div className={styles.nameRow}>
@@ -135,16 +127,7 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
                 aria-label={statusParts.join(', ')}
                 title={statusParts.join(' · ')}
               >
-                <span
-                  className={styles.avatar}
-                  style={{
-                    backgroundColor: player.color,
-                    color: contrastInk(player.color),
-                  }}
-                  aria-hidden="true"
-                >
-                  {initial(player.name)}
-                </span>
+                <PlayerAvatar className={styles.avatar} player={player} />
 
                 <div className={styles.meta}>
                   <div className={styles.nameRow}>

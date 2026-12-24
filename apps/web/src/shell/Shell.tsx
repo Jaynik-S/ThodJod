@@ -13,9 +13,7 @@ import styles from './Shell.module.css'
 type ActiveDialog = null | 'history' | 'menu' | 'rules'
 
 type PlacementNotice = {
-  id: string
-  name: string
-  color: string
+  player: RoomView['players'][number]
   rank: number
   isMe: boolean
   remainingCount: number
@@ -127,9 +125,7 @@ export function Shell({
       if (latest && latest.rank !== null) {
         const remainingCount = room.players.filter((player) => player.rank === null).length
         setPlacement({
-          id: latest.id,
-          name: latest.name,
-          color: latest.color,
+          player: latest,
           rank: latest.rank,
           isMe: latest.id === room.me,
           remainingCount,
@@ -248,8 +244,7 @@ export function Shell({
 
         {placement && !gameEnded && (
           <PlacementToast
-            playerName={placement.name}
-            playerColor={placement.color}
+            player={placement.player}
             rank={placement.rank}
             isMe={placement.isMe}
             remainingCount={placement.remainingCount}

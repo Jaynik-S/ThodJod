@@ -1,3 +1,5 @@
+import { AppearancePicker } from './AppearancePicker'
+import { PlayerAvatar } from './PlayerAvatar'
 import { useEffect, useState } from 'react'
 import {
   AlertCircle,
@@ -18,7 +20,7 @@ import {
 } from 'lucide-react'
 import type { Action, RoomView } from '@thodjod/shared'
 import { SpadeCrest } from './BrandMark'
-import { MAX_PLAYERS, contrastInk, copyToClipboard, formatTimerSummary, initial } from './utils'
+import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
 import styles from './LobbyView.module.css'
 
 type LobbyViewProps = {
@@ -230,6 +232,7 @@ export function LobbyView({
                 <span>Leave room</span>
               </button>
             </div>
+            <AppearancePicker room={room} send={send} disabled={pending || !connected} />
           </section>
 
           <section className={styles.card} aria-labelledby="lobby-players-heading">
@@ -248,16 +251,10 @@ export function LobbyView({
                 const isPlayerHost = player.id === room.host
                 return (
                   <li key={player.id} className={styles.playerRow}>
-                    <span
+                    <PlayerAvatar
                       className={`${styles.avatar} ${!player.connected ? styles.avatarOffline : ''}`}
-                      style={{
-                        backgroundColor: player.color,
-                        color: contrastInk(player.color),
-                      }}
-                      aria-hidden="true"
-                    >
-                      {initial(player.name)}
-                    </span>
+                      player={player}
+                    />
 
                     <div className={styles.playerInfo}>
                       <span className={styles.playerName}>

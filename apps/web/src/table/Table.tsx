@@ -1,3 +1,4 @@
+import { PlayerAvatar } from '../shell/PlayerAvatar'
 import { isMeld, sortMeld } from '@thodjod/game-engine'
 import { rank, suit, type Action, type Group, type RoomView } from '@thodjod/shared'
 import { ArrowDownWideNarrow, ArrowUp, Check, Crown, Scissors, X } from 'lucide-react'
@@ -916,12 +917,8 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
             className={styles.meBlock}
             aria-current={game.active === room.me ? 'step' : undefined}
           >
-            <div
-              className={styles.avatar}
-              style={{ backgroundColor: mePlayer?.color ?? '#efc68e' }}
-              aria-hidden="true"
-            >
-              {(mePlayer?.name ?? 'Y').trim().charAt(0).toUpperCase()}
+            <div className={styles.avatar} aria-hidden="true">
+              {mePlayer && <PlayerAvatar player={mePlayer} />}
               {mePlayer && mePlayer.id === room.host && (
                 <span className={styles.hostCrown} title="Host">
                   <Crown size={10} strokeWidth={2.4} />

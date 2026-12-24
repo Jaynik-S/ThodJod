@@ -1,3 +1,4 @@
+import { PlayerAvatar } from './PlayerAvatar'
 import { useEffect, useState } from 'react'
 import {
   BookOpen,
@@ -15,7 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Action, RoomView } from '@thodjod/shared'
-import { contrastInk, copyToClipboard, initial, ordinal, sortFinalStandings } from './utils'
+import { copyToClipboard, ordinal, sortFinalStandings } from './utils'
 import styles from './Dialogs.module.css'
 
 import { TimerSettings } from './TimerSettings'
@@ -270,16 +271,10 @@ export function MenuDrawer({
 
                     return (
                       <li key={player.id} className={styles.listItem}>
-                        <span
+                        <PlayerAvatar
                           className={`${styles.avatar} ${!player.connected ? styles.avatarOffline : ''}`}
-                          style={{
-                            backgroundColor: player.color,
-                            color: contrastInk(player.color),
-                          }}
-                          aria-hidden="true"
-                        >
-                          {initial(player.name)}
-                        </span>
+                          player={player}
+                        />
 
                         <div className={styles.itemMain}>
                           <span className={styles.itemName}>{player.name}</span>
@@ -460,15 +455,13 @@ export function MenuDrawer({
 }
 
 export function PlacementToast({
-  playerName,
-  playerColor,
+  player,
   rank,
   isMe,
   remainingCount,
   onDismiss,
 }: {
-  playerName: string
-  playerColor: string
+  player: RoomView['players'][number]
   rank: number
   isMe: boolean
   remainingCount: number
@@ -477,15 +470,9 @@ export function PlacementToast({
   return (
     <div className={styles.placementWrap} role="status" aria-live="polite">
       <div className={styles.placementCard} onClick={onDismiss}>
-        <span
-          className={styles.placementAvatar}
-          style={{ backgroundColor: playerColor, color: contrastInk(playerColor) }}
-          aria-hidden="true"
-        >
-          {initial(playerName)}
-        </span>
+        <PlayerAvatar className={styles.placementAvatar} player={player} />
         <p className={styles.placementTitle}>
-          {isMe ? `You finished ${ordinal(rank)}` : `${playerName} finished ${ordinal(rank)}`}
+          {isMe ? `You finished ${ordinal(rank)}` : `${player.name} finished ${ordinal(rank)}`}
         </p>
         <span className={styles.placementSub}>
           {remainingCount > 1
@@ -561,16 +548,7 @@ export function FinalRankingOverlay({
                     <span>{ordinal(displayRank)}</span>
                   </span>
 
-                  <span
-                    className={styles.avatar}
-                    style={{
-                      backgroundColor: player.color,
-                      color: contrastInk(player.color),
-                    }}
-                    aria-hidden="true"
-                  >
-                    {initial(player.name)}
-                  </span>
+                  <PlayerAvatar className={styles.avatar} player={player} />
 
                   <div className={styles.itemMain}>
                     <span className={styles.itemName}>

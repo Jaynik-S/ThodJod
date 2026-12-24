@@ -1,7 +1,7 @@
+import { PlayerAvatar } from '../shell/PlayerAvatar'
 import type { Action, RoomView } from '@thodjod/shared'
 import { AlertTriangle, Clock, RotateCcw, SkipForward, Undo2, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { contrastInk, initial } from '../shell/utils'
 import { DeckCardIcon } from './CardArt'
 import { canHostSkipTurn, computeTimerState, isTimerTicking } from './model'
 import styles from './TurnRail.module.css'
@@ -127,16 +127,7 @@ export function TurnRail({
             {isMyTurn ? (
               <span className={styles.ownDot} aria-hidden="true" />
             ) : activePlayer ? (
-              <span
-                className={styles.turnAvatar}
-                style={{
-                  backgroundColor: activePlayer.color,
-                  color: contrastInk(activePlayer.color),
-                }}
-                aria-hidden="true"
-              >
-                {initial(activePlayer.name)}
-              </span>
+              <PlayerAvatar className={styles.turnAvatar} player={activePlayer} />
             ) : null}
             <h2 className={styles.turnTitle}>{turnHeading}</h2>
           </div>
