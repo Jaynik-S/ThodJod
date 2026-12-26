@@ -416,6 +416,7 @@ describe('authoritative room commands', () => {
       await tables.sweep()
       expect(host.room.game!.active).toBe(host.room.me)
       expect(host.room.game!.pileCount).toBe(pileBefore)
+      expect(saved().draws?.[other.room.me]).toBeUndefined()
       assertConservation(saved().game!)
     },
   )
@@ -533,6 +534,27 @@ describe('authoritative room commands', () => {
 })
 
 describe('private draw archive', () => {
+  it('marks partial history in old rooms and includes the last card drawn before game over', async () => {
+    const { host, other, start, open, resume, saved } = await setup()
+    await start()
+    const room = saved()
+    delete room.draws
+    delete room.reviewFrom
+    const g = room.game!
+    g.active = host.room.me
+    g.turn = 42
+    g.hands[other.room.me].push(...g.pile.splice(1))
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+    await next.command(host.peer, cmd(host, { type: 'draw' }))
+    expect(host.room.game!.active).toBeNull()
+    expect(next.review(other.peer, host.room.me)).toEqual({
+      from: 42,
+      draws: [{ turn: 42, hand: g.hands[host.room.me], board: [], auto: false }],
+    })
+  })
   it('records pre-draw hands and the turn-start layout across drafts, timeouts and restart', async () => {
     const { host, other, start, open, resume, saved } = await setup()
     await start()

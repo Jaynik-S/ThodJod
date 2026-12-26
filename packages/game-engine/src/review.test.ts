@@ -138,3 +138,16 @@ it('solves a 120-card board with three decks and multiple nontrivial rearrangeme
   ])
   expect(performance.now() - start).toBeLessThan(5000)
 }, 10000)
+
+it('finds the minimum three-stack shuffle on a 123-card board through the integer model', () => {
+  const stacks = [0, 52, 104].flatMap((deck) => [
+    // Each deck contributes three A–2–3 runs and all four-suit sets from 5 to Q.
+    ...[0, 13, 26].map((s) => [0, 1, 2].map((r) => deck + s + r)),
+    ...Array.from({ length: 8 }, (_, i) => [0, 13, 26, 39].map((s) => deck + s + 4 + i)),
+  ])
+  const result = options(stacks, [39, 91, 143])
+  expect(result).toHaveLength(1)
+  expect(result[0].changed).toHaveLength(3)
+  expect(result[0].highlight).toHaveLength(3)
+  expect(result[0].replacements.map((g) => g.cards.length).sort()).toEqual([3, 3, 4])
+}, 5000)
