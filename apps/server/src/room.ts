@@ -15,6 +15,7 @@ import {
   type Avatar,
   type PlayerColor,
   type Command,
+  type DrawSnapshot,
   type RoomView,
   type Timer,
 } from '@thodjod/shared'
@@ -44,6 +45,8 @@ export type Room = {
   game: Game | null
   deadline: number | null
   history: RoomView['history']
+  draws?: Record<string, DrawSnapshot[]>
+  reviewFrom?: number
   recent: string[]
   touched: number
 }
@@ -60,6 +63,8 @@ export function newRoom(code: string, now: number): Room {
     game: null,
     deadline: null,
     history: [],
+    draws: {},
+    reviewFrom: 1,
     recent: [],
     touched: now,
   }
@@ -116,8 +121,21 @@ function transfer(r: Room, now: number, id?: string) {
 function setTimer(r: Room, now: number) {
   r.deadline = r.game?.active && r.timer.mode !== 'off' ? now + r.timer.seconds * 1000 : null
 }
-function updateGame(r: Room, g: Game, now: number, entry?: string | Omit<HistoryEntry, 'at'>) {
+function updateGame(
+  r: Room,
+  g: Game,
+  now: number,
+  entry?: string | Omit<HistoryEntry, 'at'>,
+  auto = false,
+) {
   const previous = r.game
+  if (previous?.active && g.pile.length === previous.pile.length - 1) {
+    const id = previous.active
+    const draw = { turn: previous.turn, auto, hand: previous.hands[id], board: previous.turnStart }
+    // Game transitions never mutate prior hands or boards. Copy on append
+    // so a failed commit cannot change the previous room's draw history.
+    r.draws = { ...r.draws, [id]: [...(r.draws?.[id] ?? []), draw] }
+  }
   if (entry) log(r, now, entry)
   for (const place of g.placements.slice(previous?.placements.length ?? 0)) {
     const player = r.players.find((p) => p.id === place.id)
@@ -272,6 +290,7 @@ export function tick(r: Room, now: number) {
       d.skipDue ? skip(g, now) : autoDraw(g, now),
       now,
       name + (d.skipDue ? ' was skipped' : ' drew automatically'),
+      d.drawDue,
     )
   }
   return d.hostDue || d.skipDue || d.drawDue

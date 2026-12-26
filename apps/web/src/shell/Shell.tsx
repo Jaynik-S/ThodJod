@@ -5,12 +5,13 @@ import type { Action, Entry, RoomView } from '@thodjod/shared'
 import { FinalRankingOverlay, HowToPlayDialog, MenuDrawer, PlacementToast } from './Dialogs'
 import { HistoryDialog } from './HistoryDialog'
 import { Table } from '../table/Table'
+import { MissReview, type LoadReview } from './MissReview'
 import { EntryView } from './EntryView'
 import { GameHeader } from './GameHeader'
 import { LobbyView } from './LobbyView'
 import styles from './Shell.module.css'
 
-type ActiveDialog = null | 'history' | 'menu' | 'rules'
+type ActiveDialog = null | 'history' | 'menu' | 'rules' | 'review'
 
 type PlacementNotice = {
   player: RoomView['players'][number]
@@ -23,6 +24,7 @@ export function Shell({
   room,
   enter,
   send,
+  review,
   pending,
   connected,
   error,
@@ -32,6 +34,7 @@ export function Shell({
   room: RoomView | null
   enter: (request: Entry) => void
   send: (action: Action) => void
+  review: LoadReview
   pending: boolean
   connected: boolean
   error: string | null
@@ -80,7 +83,7 @@ export function Shell({
 
   // Close room-scoped drawers when leaving a room
   useEffect(() => {
-    if (!room && (dialog === 'history' || dialog === 'menu')) {
+    if (!room && dialog !== 'rules') {
       setDialog(null)
     }
   }, [room, dialog])
@@ -197,9 +200,12 @@ export function Shell({
     )
   }
 
+  const canReview = gameEnded || room.game.hand.length === 0
+  const openReview = () => setDialog('review')
   return (
     <div className={styles.gameShell}>
       <GameHeader
+        onReview={canReview && !gameEnded ? openReview : undefined}
         room={room}
         isHost={isHost}
         onOpenHistory={() => setDialog('history')}
@@ -254,6 +260,7 @@ export function Shell({
 
         {gameEnded && (
           <FinalRankingOverlay
+            onReview={openReview}
             room={room}
             send={send}
             pending={pending}
@@ -264,6 +271,9 @@ export function Shell({
         )}
       </div>
 
+      {dialog === 'review' && canReview && (
+        <MissReview key={room.me} room={room} load={review} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'history' && (
         <HistoryDialog room={room} onLocate={locate} onClose={() => setDialog(null)} />
       )}

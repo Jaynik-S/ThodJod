@@ -1,19 +1,20 @@
 import { PlayerAvatar } from './PlayerAvatar'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Crown, History, SlidersHorizontal, WifiOff } from 'lucide-react'
+import { Check, Copy, Crown, History, SlidersHorizontal, WifiOff, BookOpen } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
 import { FaultLineMark, MiniCardsIcon } from './BrandMark'
 import { copyToClipboard, ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
 type GameHeaderProps = {
+  onReview?: () => void
   room: RoomView
   isHost: boolean
   onOpenHistory: () => void
   onOpenMenu: () => void
 }
 
-export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHeaderProps) {
+export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu, onReview }: GameHeaderProps) {
   const [copied, setCopied] = useState(false)
   const activeItemRef = useRef<HTMLLIElement | null>(null)
 
@@ -171,6 +172,17 @@ export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu }: GameHead
       </div>
 
       <div className={styles.toolbar}>
+        {onReview && (
+          <button
+            className={styles.outlineBtn}
+            onClick={onReview}
+            aria-label="Miss Review"
+            title="Miss Review"
+          >
+            <BookOpen size={16} />
+            <span className={styles.btnLabel}>Miss Review</span>
+          </button>
+        )}
         <button
           type="button"
           className={styles.ghostBtn}

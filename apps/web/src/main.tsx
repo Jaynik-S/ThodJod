@@ -16,6 +16,10 @@ const socket: Socket<ServerEvents, ClientEvents> = io({
   transports: ['websocket'],
 })
 const key = 'thodjod.seat'
+async function review(player: string) {
+  if (!socket.connected) throw new Error('Offline')
+  return socket.timeout(60000).emitWithAck('review', player)
+}
 const reservation = (code: string) => key + '.' + code
 function savedSeat(storageKey = key) {
   try {
@@ -124,7 +128,7 @@ function App() {
   }
   return (
     <Shell
-      {...{ room, enter, send, pending, connected, error, clockOffset }}
+      {...{ room, enter, send, review, pending, connected, error, clockOffset }}
       dismiss={() => setError(null)}
     />
   )

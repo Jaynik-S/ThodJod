@@ -416,6 +416,7 @@ describe('authoritative room commands', () => {
       await tables.sweep()
       expect(host.room.game!.active).toBe(host.room.me)
       expect(host.room.game!.pileCount).toBe(pileBefore)
+      expect(saved().draws?.[other.room.me]).toBeUndefined()
       assertConservation(saved().game!)
     },
   )
@@ -529,5 +530,95 @@ describe('authoritative room commands', () => {
     expect(drawEntry.text).toMatch(/drew a card$/)
     expect(drawEntry.cards).toBeUndefined()
     expect(drawEntry.groups).toBeUndefined()
+  })
+})
+
+describe('private draw archive', () => {
+  it('marks partial history in old rooms and includes the last card drawn before game over', async () => {
+    const { host, other, start, open, resume, saved } = await setup()
+    await start()
+    const room = saved()
+    delete room.draws
+    delete room.reviewFrom
+    const g = room.game!
+    g.active = host.room.me
+    g.turn = 42
+    g.hands[other.room.me].push(...g.pile.splice(1))
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+    await next.command(host.peer, cmd(host, { type: 'draw' }))
+    expect(host.room.game!.active).toBeNull()
+    expect(next.review(other.peer, host.room.me)).toEqual({
+      from: 42,
+      draws: [{ turn: 42, hand: g.hands[host.room.me], board: [], auto: false }],
+    })
+  })
+  it('records pre-draw hands and the turn-start layout across drafts, timeouts and restart', async () => {
+    const { host, other, start, open, resume, saved } = await setup()
+    await start()
+    const room = saved(),
+      g = room.game!
+    const a = host.room.me,
+      b = other.room.me
+    g.active = a
+    g.board = [{ x: 210, y: 10, cards: [0, 1, 2] }]
+    g.turnStart = structuredClone(g.board)
+    g.hands = { [a]: [3, 4], [b]: [6, 7] }
+    g.pile = [5, ...Array.from({ length: 148 }, (_, i) => i + 8)]
+    room.timer = { mode: 'auto', seconds: 5 }
+    room.deadline = 6000
+    const server = open()
+    await server.restore()
+    await resume(host, server)
+    await resume(other, server)
+    const send = (c: Client, action: Action) => server.command(c.peer, cmd(c, action))
+    expect(() => server.review(host.peer, a)).toThrow()
+    await send(host, { type: 'move', card: 0, to: null, index: 0, x: 555, y: 123 })
+    await send(host, { type: 'draw' })
+    expect(saved().draws![a]).toEqual([{ turn: 1, hand: [3, 4], auto: false, board: g.turnStart }])
+    expect(host.room.game!.board[0].x).toBe(555)
+    expect(host.room).not.toHaveProperty('draws')
+    expect(() => server.review(other.peer, a)).toThrow()
+    const next = open()
+    saved().deadline = 999
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+    expect(saved().draws![b][0]).toMatchObject({ turn: 2, auto: true, hand: [6, 7] })
+    await next.command(host.peer, cmd(host, { type: 'meld', cards: [3, 4, 5] }))
+    expect(next.review(other.peer, a).draws[0].board).toEqual(g.turnStart)
+    expect(next.review(host.peer, b).draws[0].auto).toBe(true)
+    await next.disconnect(host.peer)
+    expect(() => next.review(host.peer, a)).toThrow()
+  })
+  it('requires both seats to have gone out while play continues', async () => {
+    const { host, other, tables, start, open, resume, saved } = await setup()
+    for (const name of ['Leo', 'Sam'])
+      await tables.enter(client().peer, { type: 'join', code: host.room.code, name })
+    await start()
+    const room = saved(),
+      g = room.game!
+    const [a, b, c, d] = g.order
+    g.active = a
+    g.hands = { [a]: [0, 1, 2], [b]: [3, 4, 5], [c]: [6], [d]: [7] }
+    g.pile = Array.from({ length: 148 }, (_, i) => i + 8)
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+    await next.command(host.peer, cmd(host, { type: 'meld', cards: [0, 1, 2] }))
+    expect(next.review(host.peer, a).draws).toEqual([])
+    expect(() => next.review(host.peer, b)).toThrow()
+    expect(() => next.review(other.peer, a)).toThrow()
+    expect(() => next.review(client().peer, a)).toThrow()
+    await next.command(other.peer, cmd(other, { type: 'meld', cards: [3, 4, 5] }))
+    expect(next.review(other.peer, a).draws).toEqual([])
+    expect(next.review(host.peer, b).draws).toEqual([])
+    expect(() => next.review(host.peer, c)).toThrow()
+    await next.command(host.peer, cmd(host, { type: 'end' }))
+    expect(next.review(host.peer, c).draws).toEqual([])
+    expect(() => next.review(host.peer, 'unknown')).toThrow()
   })
 })
