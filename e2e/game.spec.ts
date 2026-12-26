@@ -21,6 +21,7 @@ async function launch() {
     env: {
       ...process.env,
       DATABASE_URL: url.href,
+      DATABASE_URL_UNPOOLED: url.href,
       ORIGIN: origin,
       PORT: '39471',
       HOST: '127.0.0.1',
@@ -104,6 +105,36 @@ const eight = fullTable()
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
+function reviewFixture(code: string, stacks: number[][], hands: number[][], draws: number[]) {
+  const table = fixture(code, hands.length === 4)
+  const g = table.r.game!
+  g.board = stacks.map((cards, i) => ({ cards, x: 476 + i * 158, y: 120 }))
+  g.turnStart = structuredClone(g.board)
+  g.order = table.seats.map((s) => s.seat.id)
+  g.hands = Object.fromEntries(g.order.map((id, i) => [id, hands[i]]))
+  const used = new Set([...g.board.flatMap((g) => g.cards), ...hands.flat(), ...draws])
+  g.pile = [...draws, ...Array.from({ length: 156 }, (_, i) => i).filter((id) => !used.has(id))]
+  return table
+}
+const review = reviewFixture(
+  'MISSD',
+  [
+    [0, 1, 2],
+    [52, 53, 54],
+    [13, 14, 15],
+  ],
+  [[3, 55, 4, 5], [16, 17], [29, 30, 31], [49]],
+  [56, 18, 32, 50, 57],
+)
+const shuffle = reviewFixture(
+  'CHAIN',
+  [
+    [0, 1, 2, 3, 4, 5, 6],
+    [29, 30, 31, 32],
+  ],
+  [[16, 17], [8]],
+  [18, 19],
+)
 const sorted = fixture('SORTS')
 const grace = fixture('GRACE')
 grace.r.game!.active = grace.seats[1].seat.id
@@ -125,6 +156,8 @@ test.beforeAll(async () => {
   await db.save(split.r)
   await db.save(crowd.r)
   await db.save(finish.r)
+  await db.save(review.r)
+  await db.save(shuffle.r)
   await db.save(sorted.r)
   await db.save(grace.r)
   await launch()
@@ -442,4 +475,154 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
   }
   await page.close()
   await other.close()
+})
+
+test('Miss Review unlocks per finisher and replays private manual and timer misses', async ({
+  browser,
+}) => {
+  test.setTimeout(90000)
+  const pages = []
+  for (let i = 0; i < 4; i++) pages.push(await restore(browser, review, i))
+  const [host, second, third, fourth] = pages
+  const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+  const open = (p: Page) => button(p, 'Miss Review')
+  const meld = async (p: Page, ids: number[]) => {
+    await expect(draw(p)).toBeEnabled()
+    for (const id of ids) await card(p, id).click()
+    await p.getByRole('button', { name: /^play/i }).click()
+  }
+  for (const p of pages) {
+    await expect(open(p)).toHaveCount(0)
+    await draw(p).click()
+  }
+  await expect(draw(host)).toBeEnabled()
+  await configureTimer(host, 'auto')
+  await expect(draw(second)).toBeEnabled({ timeout: 10000 })
+  await configureTimer(host, 'off')
+  await meld(second, [16, 17, 18])
+  await open(second).click()
+  await expect(second.getByText('1 missed turn · 1 playable option')).toBeVisible()
+  await expect(second.locator('select[aria-label="Review player"] option')).toHaveCount(1)
+  await expect(open(host)).toHaveCount(0)
+  await draw(third).click()
+  await draw(fourth).click()
+  await meld(host, [3, 4, 5])
+  await draw(third).click()
+  await draw(fourth).click()
+  await meld(host, [55, 56, 57])
+  await expect(second.locator('select[aria-label="Review player"] option')).toHaveCount(2)
+  await expect(open(third)).toHaveCount(0)
+  await open(host).click()
+  const dialog = host.getByRole('dialog', { name: 'Miss Review' })
+  const hand = host.getByTestId('review-hand')
+  const surface = host.getByTestId('review-board')
+  const highlights = hand.locator('[data-highlight]')
+  const played = surface.locator('[data-played]')
+  await expect(dialog.getByText('2 missed turns · 4 playable options')).toBeVisible()
+  await expect(highlights).toHaveCount(4)
+  await expect(dialog.getByText('New trio')).toBeVisible()
+  await button(host, 'Play').click()
+  await expect(played).toHaveCount(3)
+  await expect(hand.locator('[data-review-card="55"]')).toBeVisible()
+  await button(host, 'Next option').click()
+  await expect(highlights).toHaveCount(2)
+  await expect(surface.locator('[data-involved]')).toHaveCount(1)
+  await host.screenshot({ path: test.info().outputPath('miss-review.png') })
+  const before = await saved('MISSD')
+  await button(host, 'Step').click()
+  await expect(dialog.getByText('Ready to place')).toBeVisible()
+  await expect(played).toHaveCount(0)
+  await button(host, 'Step').click()
+  await expect(played).toHaveAttribute('data-review-card', '3')
+  await expect(hand.locator('[data-review-card="55"]')).toBeVisible()
+  await button(host, 'Replay').click()
+  await expect(played).toHaveCount(0)
+  await host.waitForFunction(
+    () => {
+      const review = document.querySelector('dialog[open]')
+      return (
+        review?.querySelector('[data-played]') && review.getAnimations({ subtree: true }).length > 0
+      )
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  await expect(played).toHaveCount(1)
+  await button(host, 'Reset').click()
+  await expect(highlights).toHaveCount(2)
+  await button(host, 'Next missed turn').click()
+  await expect(dialog.getByText('Auto-draw')).toBeVisible()
+  await expect(hand.locator('[data-review-card]')).toHaveCount(5)
+  await dialog.getByLabel('Review player').selectOption(review.seats[1].seat.id)
+  await expect(dialog.getByText('1 missed turn · 1 playable option')).toBeVisible()
+  expect((await saved('MISSD')).game).toEqual(before.game)
+  await button(host, 'Spectate live').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(draw(third)).toBeEnabled()
+  await button(host, 'Host controls').click()
+  await button(host, 'End game').click()
+  await expect(second.locator('select[aria-label="Review player"] option')).toHaveCount(4)
+  await open(third).click()
+  await expect(third.getByLabel('Review player').locator('option')).toHaveCount(4)
+  await expect(third.getByText(/missed turns? ·/)).toBeVisible()
+  await button(third, 'Standings').click()
+  await expect(third.getByText('Final standings', { exact: true })).toBeVisible()
+  for (const p of pages) await p.close()
+})
+
+test('Miss Review splits the board before dropping a card and shows a clean game for a forced draw', async ({
+  browser,
+}) => {
+  const host = await restore(browser, shuffle)
+  const other = await restore(browser, shuffle, 1)
+  await draw(host).click()
+  await draw(other).click()
+  await expect(draw(host)).toBeEnabled()
+  for (const id of [16, 17, 18]) await card(host, id).click()
+  await host.getByRole('button', { name: /^play/i }).click()
+  await other.getByRole('button', { name: 'Miss Review' }).click()
+  await expect(other.getByText('No misses — clean game!')).toBeVisible()
+  await other.getByLabel('Review player').selectOption(shuffle.seats[0].seat.id)
+  const surface = other.getByTestId('review-board')
+  const hand = other.getByTestId('review-hand')
+  const groups = surface.locator('[data-involved]')
+  await expect(groups).toHaveCount(2)
+  await expect(groups.first().locator('[data-review-card]')).toHaveCount(7)
+  await other.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(groups).toHaveCount(4)
+  await expect(surface.locator('[data-destination] [data-review-card]')).toHaveCount(2)
+  await expect(hand.locator('[data-highlight]')).toHaveAttribute('data-review-card', '16')
+  await other.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(surface.locator('[data-destination] [data-review-card]')).toHaveCount(3)
+  await expect(surface.locator('[data-played]')).toBeVisible()
+  await expect(hand.locator('[data-review-card]')).toHaveCount(1)
+  await other.screenshot({ path: test.info().outputPath('split-solution.png') })
+  await other.setViewportSize({ width: 390, height: 844 })
+  await other.getByRole('button', { name: 'Reset', exact: true }).click()
+  await expect(hand.locator('[data-highlight]')).toBeInViewport()
+  // Check the outer highlight too. IntersectionObserver rounds scaled cards.
+  await expect
+    .poll(() =>
+      surface.evaluate((board) => {
+        const viewport = board.getBoundingClientRect()
+        const stacks = Array.from(board.querySelectorAll('[data-involved]'))
+        return (
+          stacks.length === 2 &&
+          stacks.every((stack) => {
+            const rect = stack.getBoundingClientRect()
+            return (
+              rect.left >= viewport.left + 6 &&
+              rect.right <= viewport.right - 6 &&
+              rect.top >= viewport.top + 6 &&
+              rect.bottom <= viewport.bottom - 6
+            )
+          })
+        )
+      }),
+    )
+    .toBe(true)
+  await expect(other.getByRole('button', { name: 'Play', exact: true })).toBeInViewport()
+  await other.screenshot({ path: test.info().outputPath('mobile-review.png') })
+  await other.close()
+  await host.close()
 })

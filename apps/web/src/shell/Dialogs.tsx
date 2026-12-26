@@ -111,6 +111,10 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
                 empty.
               </li>
               <li>
+                Open <strong>Miss Review</strong> once you finish to replay draws where you or
+                another finisher could have played. Everyone’s review opens at game over.
+              </li>
+              <li>
                 If the draw deck runs out, remaining players are ranked by{' '}
                 <strong>fewest remaining cards</strong>.
               </li>
@@ -487,6 +491,7 @@ export function PlacementToast({
 }
 
 export function FinalRankingOverlay({
+  onReview,
   room,
   send,
   pending,
@@ -500,6 +505,7 @@ export function FinalRankingOverlay({
   connected: boolean
   peeking: boolean
   onSetPeeking: (next: boolean) => void
+  onReview: () => void
 }) {
   if (peeking) {
     return (
@@ -569,6 +575,9 @@ export function FinalRankingOverlay({
         </div>
 
         <div className={styles.modalFooter}>
+          <button className={styles.secondaryBtn} onClick={onReview}>
+            Miss Review
+          </button>
           <button
             type="button"
             className={styles.primaryBtn}

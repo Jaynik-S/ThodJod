@@ -37,7 +37,9 @@ A **set** has three or four cards of one rank in different suits. A **run** has 
 
 **Try a split.** From a 3♥–9♥ run, move 7♥–9♥ to open space. Slide the exposed 6♥ onto a set of three sixes. That leaves two valid runs. Play 2♥ from your hand above 3♥ to finish.
 
-**Rank** and **Suit** sort future draws too. Drag sideways for manual order. **History** finds the exact card played, even among identical copies. Draws stay private.
+**Rank** and **Suit** sort future draws too. Drag sideways for manual order. **History** finds the exact card played, even among identical copies. It keeps drawn cards private.
+
+**Miss Review** opens as soon as you empty your hand. Choose a finisher and step through turns where they drew despite having a legal play. Cycle through the options and press **Play** to see the stacks move before the card lands. Identical copies light up together and count as one choice. **Spectate live** takes you back to the table. Once the game ends, everyone can review every player from **Final standings**.
 
 <details>
 <summary>Finishing order, timers and reconnecting</summary>
@@ -70,6 +72,12 @@ The server saves each accepted change, including draft edits, to PostgreSQL befo
 A token in your browser lets you reclaim your seat after a refresh. After a restart, the server reloads saved rooms and checks their deadlines.
 
 The server keeps time for everyone. At zero, it rolls back the draft and draws a card unless grace is enabled. With grace, the host can skip the turn instead.
+
+### How Miss Review finds plays
+
+Each actual draw saves the turn-start board and pre-draw hand privately with the room. The server checks both seats before sending a review. A worker [analyzes the saved turns](packages/game-engine/src/review.ts) on demand, outside the live turn queue.
+
+The solver checks each distinct hand trio and single card. For singles, it first tries small rearrangements, then uses HiGHS to cover the exact counts of all 52 faces while keeping as many original stacks as possible. Sets use distinct suits. Runs of three to five cards suffice because every longer run can split into a trio and a shorter valid run. The solver restores physical card IDs and validates the resulting board before replay.
 
 ### Live deployment
 
