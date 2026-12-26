@@ -4,7 +4,11 @@
   "type": "module",
   "version": "1.0.0",
   "dependencies": {
-    "@thodjod/shared": "*"
+    "@thodjod/shared": "*",
+    "highs": "^1.16.1"
   },
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./review": "./src/review.ts"
+  }
 }

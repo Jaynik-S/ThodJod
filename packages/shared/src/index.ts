@@ -140,3 +140,12 @@ export interface ServerEvents {
   state: (view: RoomView) => void
   out: (reason: string) => void
 }
+
+export type DrawSnapshot = { turn: number; auto: boolean; hand: number[]; board: Group[] }
+export type MissOption = {
+  cards: number[]
+  highlight: number[]
+  changed: number[]
+  replacements: Group[]
+}
+export type MissTurn = DrawSnapshot & { options: MissOption[] }
