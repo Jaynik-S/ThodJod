@@ -23,6 +23,10 @@ export type Peer = {
 }
 type SeatRef = { code: string; id: string }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+// Draws are immutable and may be large. Share them across commands.
+function copyRoom({ draws, ...room }: Room): Room {
+  return { ...structuredClone(room), draws }
+}
 const makeCode = () =>
   Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
 
@@ -47,6 +51,7 @@ export class Tables {
     const now = this.clock()
     for (const room of await this.db.load()) {
       restoreAvatars(room)
+      room.reviewFrom ??= room.game?.turn ?? 1
       room.timer = normalizeTimer(room.timer)
       if (room.game) assertConservation(room.game)
       const empty = room.players.every((s) => s.offline !== null)
@@ -79,7 +84,7 @@ export class Tables {
   }
   private async advance(room: Room, now: number) {
     if (!Object.values(due(room, now)).some(Boolean)) return room
-    const next = structuredClone(room)
+    const next = copyRoom(room)
     if (tick(next, now)) {
       await this.commit(next)
       this.broadcast(next)
@@ -97,7 +102,7 @@ export class Tables {
       if (!current) throw new Refused('Room not found.')
       if (this.connections.has(peer) || !peer.live())
         throw new Refused('Already joined or offline.')
-      const room = structuredClone(await this.advance(current, now))
+      const room = copyRoom(await this.advance(current, now))
       let id: string, token: string | undefined
       if (entry.type === 'resume') {
         const seat = room.players.find((s) => s.digest === hash(entry.token))
@@ -124,7 +129,7 @@ export class Tables {
     return this.serial(ref.code, async () => {
       if (this.connections.get(peer) !== ref) throw new Refused('Seat unavailable.')
       const now = this.clock()
-      const room = structuredClone(await this.advance(this.rooms.get(ref.code)!, now))
+      const room = copyRoom(await this.advance(this.rooms.get(ref.code)!, now))
       execute(room, ref.id, c, now)
       room.touched = now
       await this.commit(room)
@@ -139,6 +144,16 @@ export class Tables {
       this.broadcast(room)
     })
   }
+  review(peer: Peer, player: string) {
+    const ref = this.connections.get(peer)
+    const room = ref && this.rooms.get(ref.code)
+    const g = room?.game
+    const allowed = (id: string) =>
+      room?.players.some((p) => p.id === id) && (g?.active === null || g?.hands[id]?.length === 0)
+    if (!ref || !room || !g || !peer.live() || !allowed(ref.id) || !allowed(player))
+      throw new Refused('Review unavailable.')
+    return { draws: room.draws?.[player] ?? [], from: room.reviewFrom ?? 1 }
+  }
   async disconnect(peer: Peer) {
     const ref = this.connections.get(peer)
     if (!ref) return
@@ -146,7 +161,7 @@ export class Tables {
       if (!this.connections.delete(peer)) return
       if ([...this.connections.values()].some((s) => s.code === ref.code && s.id === ref.id)) return
       const now = this.clock()
-      const room = structuredClone(await this.advance(this.rooms.get(ref.code)!, now))
+      const room = copyRoom(await this.advance(this.rooms.get(ref.code)!, now))
       room.players.find((s) => s.id === ref.id)!.offline = now
       room.touched = now
       await this.commit(room)

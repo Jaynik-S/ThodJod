@@ -133,6 +133,7 @@ export type RoomView = {
 export type Result =
   { ok: true; token?: string; code?: string } | { ok: false; error: string; expired?: boolean }
 export interface ClientEvents {
+  review: (player: string, reply: (result: ReviewResult) => void) => void
   enter: (entry: Entry, reply: (result: Result) => void) => void
   command: (command: Command, reply: (result: Result) => void) => void
 }
@@ -149,3 +150,5 @@ export type MissOption = {
   replacements: Group[]
 }
 export type MissTurn = DrawSnapshot & { options: MissOption[] }
+export type ReviewResult =
+  { ok: true; turns: MissTurn[]; from: number } | { ok: false; error: string }

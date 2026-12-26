@@ -12,6 +12,7 @@ import {
 import { Tables, type Peer } from './tables.js'
 import { Refused } from './room.js'
 import { store } from './store.js'
+import { Reviews } from './reviews.js'
 
 export async function server(config: {
   url: string
@@ -23,6 +24,7 @@ export async function server(config: {
   const app = Fastify({ logger: false })
   const db = store(config.url)
   const tables = new Tables(db, config.ttl)
+  const reviews = new Reviews()
   if (config.migrationUrl && config.migrationUrl !== config.url) {
     const migrator = store(config.migrationUrl)
     try {
@@ -57,7 +59,11 @@ export async function server(config: {
     const root = 'apps/web/dist/'
     // Register only the files emitted by this build. Requests never supply a disk path.
     const assets = (await readdir(root + 'assets')).filter((file) => /\.(js|css)$/.test(file))
-    for (const file of ['index.html', 'fault-line.svg', ...assets.map((name) => 'assets/' + name)]) {
+    for (const file of [
+      'index.html',
+      'fault-line.svg',
+      ...assets.map((name) => 'assets/' + name),
+    ]) {
       const body = await readFile(root + file)
       const mime = file.endsWith('.js')
         ? 'text/javascript'
@@ -105,14 +111,16 @@ export async function server(config: {
       windowStart = Date.now(),
       requests = 0,
       entries = 0
-    async function handle(reply: (r: Result) => void, enter: boolean, task: () => Promise<Result>) {
-      if (typeof reply !== 'function' || closing) return
+    function overLimit(enter = false) {
       if (Date.now() - windowStart >= 10000) {
         windowStart = Date.now()
         requests = entries = 0
       }
-      if (++requests > 100 || (enter && ++entries > 8))
-        return reply({ ok: false, error: 'Slow down and retry in a moment.' })
+      return ++requests > 100 || (enter && ++entries > 8)
+    }
+    async function handle(reply: (r: Result) => void, enter: boolean, task: () => Promise<Result>) {
+      if (typeof reply !== 'function' || closing) return
+      if (overLimit(enter)) return reply({ ok: false, error: 'Slow down and retry in a moment.' })
       if (busy) return reply({ ok: false, error: 'Wait for the previous action.' })
       busy = true
       try {
@@ -128,6 +136,23 @@ export async function server(config: {
         if (!socket.connected && !closing) void tables.disconnect(peer).catch(fatal)
       }
     }
+    // Independent of the command queue and its fatal persistence handler.
+    socket.on('review', async (player, reply) => {
+      if (typeof reply !== 'function' || closing) return
+      if (overLimit() || typeof player !== 'string')
+        return reply({ ok: false, error: 'Review unavailable.' })
+      try {
+        const { draws, from } = tables.review(peer, player)
+        const turns = await reviews.analyze(draws)
+        tables.review(peer, player)
+        reply({ ok: true, turns, from })
+      } catch (e) {
+        reply({
+          ok: false,
+          error: e instanceof Refused ? e.message : 'Analysis unavailable. Please retry.',
+        })
+      }
+    })
     socket.on('enter', (data, reply) =>
       handle(reply, true, async () => {
         const result = entrySchema.safeParse(data)
@@ -152,6 +177,7 @@ export async function server(config: {
     closing = true
     clearInterval(interval)
     await io.close()
+    await reviews.close()
     await tables.drain()
     await app.close()
     await db.close()
