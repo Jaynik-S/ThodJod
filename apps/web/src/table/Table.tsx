@@ -45,6 +45,8 @@ import { TurnRail } from './TurnRail'
 import { useHand } from './useHand'
 import handStyles from './Hand.module.css'
 import historyStyles from '../shell/History.module.css'
+import { usePlayEffects } from './usePlayEffects'
+import playStyles from './PlayEffects.module.css'
 
 export interface TableProps {
   room: RoomView
@@ -165,6 +167,15 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
   const prevHandLeftRef = useRef<Map<number, number>>(new Map())
   const boardCardElsRef = useRef<Map<number, HTMLButtonElement>>(new Map())
   const handCardElsRef = useRef<Map<number, HTMLButtonElement>>(new Map())
+  const { play, landed, arriving, layer } = usePlayEffects(
+    room,
+    send,
+    handCardElsRef,
+    boardCardElsRef,
+    boardViewportRef,
+    drag !== null,
+    Boolean(located?.length),
+  )
 
   dragRef.current = drag
 
@@ -240,9 +251,17 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     })
   }, [located])
 
-  // A timeout can pass the turn while a player is dragging a stack.
+  // Cancel stale board actions on a turn change, but let an unaffected hand
+  // reorder finish before the board scrolls to an opponent's play.
   useEffect(() => {
-    setDrag(null)
+    setDrag((current) =>
+      current?.kind === 'hand' &&
+      current.mode === 'reorder' &&
+      game?.active &&
+      orderedHand[current.startIndex] === current.cardId
+        ? current
+        : null,
+    )
     setSelectedBoard(null)
     setClickHoverTarget(null)
   }, [game?.turn, game?.active])
@@ -261,7 +280,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  // WAAPI FLIP animation when board cards reposition, split, join, or newly arrive
+  // WAAPI FLIP animation when board cards reposition, split, or join
   useLayoutEffect(() => {
     const nextCoords = new Map<number, { x: number; y: number }>()
     for (const g of board) {
@@ -286,15 +305,6 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
               { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
             )
           }
-        } else {
-          safeAnimate(
-            el,
-            [
-              { opacity: 0.55, transform: 'translateY(10px) scale(0.95)' },
-              { opacity: 1, transform: 'translateY(0px) scale(1)' },
-            ],
-            { duration: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-          )
         }
       }
     }
@@ -456,7 +466,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
           )
           if (action) {
             setSelectedHand((prev) => prev.filter((id) => id !== current.cardId))
-            send(action)
+            play(action)
           } else {
             const sourceEl = handCardElsRef.current.get(current.cardId)
             safeAnimate(
@@ -484,7 +494,16 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerCancel)
     }
-  }, [dragPendingOrActive, board, controls.canManipulate, orderedHand, handLayout, reorder, send])
+  }, [
+    dragPendingOrActive,
+    board,
+    controls.canManipulate,
+    orderedHand,
+    handLayout,
+    reorder,
+    send,
+    play,
+  ])
 
   // Start pointer press on a board card
   const handleBoardCardPointerDown = useCallback(
@@ -554,7 +573,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
         const card = activeSelectedHand[0]!
         setSelectedHand([])
         setClickHoverTarget(null)
-        send({ type: 'play', card, to: targetGroupId, index })
+        play({ type: 'play', card, to: targetGroupId, index })
         return
       }
       if (activeSelectedBoard && activeSelectedBoard.groupId !== targetGroupId) {
@@ -564,7 +583,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
         send({ type: 'move', card, to: targetGroupId, index, x: 0, y: 0 })
       }
     },
-    [controls.canManipulate, activeSelectedHand, activeSelectedBoard, send],
+    [controls.canManipulate, activeSelectedHand, activeSelectedBoard, send, play],
   )
 
   // Click/tap handler for board cards (select suffix, join, or play single hand card)
@@ -678,8 +697,8 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     if (!controls.canPlayMeld) return
     const cards = [...activeSelectedHand]
     setSelectedHand([])
-    send({ type: 'meld', cards })
-  }, [controls.canPlayMeld, activeSelectedHand, send])
+    play({ type: 'meld', cards })
+  }, [controls.canPlayMeld, activeSelectedHand, play])
 
   const handleDraw = useCallback(() => {
     if (!controls.canDraw) return
@@ -805,6 +824,8 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
                           cardIndex >= activeSelectedBoard.cardIndex
                         const isSelectedFirst =
                           isSelectedSuffix && activeSelectedBoard?.cardIndex === cardIndex
+                        const showPlay =
+                          !located?.includes(cardId) && !isSelectedSuffix && !isGhostSource
 
                         return (
                           <button
@@ -821,6 +842,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
                             disabled={!controls.canManipulate}
                             className={[
                               styles.boardCard,
+                              showPlay && arriving.includes(cardId) ? playStyles.arriving : '',
                               located?.includes(cardId) ? historyStyles.located : '',
                               controls.canManipulate ? styles.boardCardInteractive : '',
                               isFirst ? styles.boardCardFirst : '',
@@ -838,6 +860,13 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
                             }
                             onClick={(e) => handleBoardCardClick(e, group, cardId, cardIndex)}
                           >
+                            {showPlay && landed.includes(cardId) && (
+                              <span
+                                aria-hidden="true"
+                                data-landed
+                                className={`${handStyles.drawn} ${playStyles.glow}`}
+                              />
+                            )}
                             <span className={styles.boardStrip}>
                               <span>{rankLabel(r)}</span>
                               <SuitIcon suitKey={s.key} className={styles.boardStripSuit} />
@@ -1131,6 +1160,8 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
             )}
         </div>
       </section>
+
+      {layer}
 
       {/* ========================================================
           Floating Drag Ghost (Fixed viewport coords, 60fps translate3d)

@@ -138,6 +138,26 @@ const shuffle = reviewFixture(
 const sorted = fixture('SORTS')
 const grace = fixture('GRACE')
 grace.r.game!.active = grace.seats[1].seat.id
+const opening = reviewFixture(
+  'FIRST',
+  [],
+  [
+    [0, 1, 2, 8],
+    [3, 9],
+  ],
+  [],
+)
+const distant = reviewFixture(
+  'BELOW',
+  [[0, 1, 2]],
+  [
+    [3, 8],
+    [9, 10],
+  ],
+  [],
+)
+distant.r.game!.board[0].y = 1300
+distant.r.game!.turnStart = structuredClone(distant.r.game!.board)
 async function restore(browser: Browser, fixture: typeof split, seat = 0) {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await p.addInitScript((value) => localStorage.setItem('thodjod.seat', JSON.stringify(value)), {
@@ -160,6 +180,8 @@ test.beforeAll(async () => {
   await db.save(shuffle.r)
   await db.save(sorted.r)
   await db.save(grace.r)
+  await db.save(opening.r)
+  await db.save(distant.r)
   await launch()
 })
 test.afterAll(async () => {
@@ -325,6 +347,75 @@ test('split, rejoin, reset and recover draft after a process crash, then play th
   await page.close()
   await other.close()
 })
+test('the first trio flies from hand and opponent avatar, then glows independently of the next play', async ({
+  browser,
+}) => {
+  const local = await restore(browser, opening)
+  const other = await restore(browser, opening, 1)
+  const flights = (p: Page) => p.locator('[data-flight]')
+  const glowing = (p: Page) => board(p).locator('[data-landed]')
+  for (const p of [local, other]) {
+    await expect(flights(p)).toHaveCount(0)
+    await expect(glowing(p)).toHaveCount(0)
+  }
+  for (const id of [0, 1, 2]) await card(local, id).click()
+  await local.getByRole('button', { name: /^play/i }).click()
+  await expect(draw(other)).toBeEnabled()
+  await expect(flights(local)).toHaveCount(3)
+  await expect(flights(other)).toHaveCount(3)
+  expect((await flights(local).last().boundingBox())!.y).toBeGreaterThan(450)
+  expect((await flights(other).last().boundingBox())!.y).toBeLessThan(150)
+  await expect(glowing(local)).toHaveCount(0)
+  await local.screenshot({ path: test.info().outputPath('flight.png') })
+  await expect(glowing(other)).toHaveCount(3)
+  await expect(glowing(local)).toHaveCount(3)
+  await expect(glowing(local).first()).toHaveCSS('animation-duration', '5s')
+  await local.screenshot({ path: test.info().outputPath('landed.png') })
+
+  await card(other, 3).click()
+  await card(other, 2).click({ position: { x: 30, y: 75 } })
+  await expect(flights(local)).toHaveAttribute('data-flight', '3')
+  await expect(flights(other)).toHaveAttribute('data-flight', '3')
+  await expect(glowing(other)).toHaveCount(3)
+  await expect(glowing(other)).toHaveCount(4)
+  await other.reload()
+  await expect(board(other).locator('[data-card]')).toHaveCount(4)
+  await expect(flights(other)).toHaveCount(0)
+  await expect(glowing(other)).toHaveCount(0)
+  await expect(glowing(local)).toHaveCount(0, { timeout: 6500 })
+  await local.close()
+  await other.close()
+})
+
+test('a distant play reveals only the clipped edge and reduced motion skips the flight', async ({
+  browser,
+}) => {
+  const local = await restore(browser, distant)
+  const other = await restore(browser, distant, 1)
+  await local.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(card(other, 2)).not.toBeInViewport()
+  await card(other, 9).hover()
+  await other.mouse.down()
+  await card(other, 10).hover()
+  await card(local, 3).click()
+  await card(local, 2).click({ position: { x: 30, y: 75 } })
+  await expect(card(local, 3).locator('[data-landed]')).toHaveCSS('animation-name', 'none')
+  await expect(local.locator('[data-flight]')).toHaveCount(0)
+  await expect(other.locator('[data-flight]')).toHaveAttribute('data-flight', '3')
+  await expect(card(other, 3).locator('[data-landed]')).toBeAttached()
+  await expect(card(other, 3)).not.toBeInViewport()
+  await other.mouse.up()
+  await expect(
+    other.getByRole('region', { name: 'Your hand' }).locator('[data-card]').first(),
+  ).toHaveAttribute('data-card', '10')
+  await expect(card(other, 3)).toBeInViewport({ ratio: 0.99 })
+  const bottom = (await other.getByRole('region', { name: 'Your hand' }).boundingBox())!.y
+  const target = (await card(other, 3).boundingBox())!
+  expect(Math.abs(bottom - target.y - target.height)).toBeLessThan(3)
+  await local.close()
+  await other.close()
+})
+
 test('crowded 23-stack table with a full run', async ({ browser }) => {
   const page = await restore(browser, crowd)
   const opponents = await Promise.all([1, 2, 3].map((i) => restore(browser, crowd, i)))

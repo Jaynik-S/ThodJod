@@ -1,0 +1,25 @@
+.flight {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 25;
+  transform-origin: top left;
+  pointer-events: none;
+  border-radius: 7px;
+  border: 1px solid rgba(64, 44, 36, 0.2);
+  background: var(--paper);
+  box-shadow: 0 9px 16px rgba(56, 30, 18, 0.28);
+  will-change: transform;
+}
+
+.arriving:not(:focus-visible, :hover) {
+  opacity: 0;
+}
+
+/* Keep the glow off the button's own surface and its selection/Locate pseudo-elements. */
+.glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
