@@ -205,6 +205,7 @@ export function Shell({
   return (
     <div className={styles.gameShell}>
       <GameHeader
+        clockOffset={clockOffset}
         onReview={canReview && !gameEnded ? openReview : undefined}
         room={room}
         isHost={isHost}
