@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
-import { AlertCircle, LocateFixed, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { AlertCircle, LocateFixed, Play, X } from 'lucide-react'
+import { HistoryReplay, type LoadReplay } from './HistoryReplay'
 import { suit, type Group, type RoomView } from '@thodjod/shared'
 import { cardShortLabel, suitInfo } from '../table/model'
 import { formatClockTime, formatRelativeTime } from './utils'
@@ -169,14 +170,19 @@ export function locateHistoryEntry(
 
 export function HistoryDialog({
   room,
+  replay,
+  clockOffset = 0,
   onClose,
   onLocate,
 }: {
   room: RoomView
+  replay?: LoadReplay
+  clockOffset?: number
   onClose: () => void
   onLocate: (cards: number[], message: string) => void
 }) {
   const board = room.game?.board ?? null
+  const [selected, select] = useState<{ turn: number; text: string }>()
 
   const items = useMemo(() => {
     const reversed = [...room.history].reverse()
@@ -232,6 +238,16 @@ export function HistoryDialog({
 
               <ol className={dialogStyles.list}>
                 {items.map(({ key, entry, located }) => {
+                  const turn = entry.replayTurn
+                  const replayButton = replay && turn !== undefined && (
+                    <button
+                      type="button"
+                      className={historyStyles.replay}
+                      onClick={() => select({ turn, text: entry.text })}
+                    >
+                      <Play size={12} aria-hidden="true" /> Replay
+                    </button>
+                  )
                   if (!located) {
                     return (
                       <li key={key} className={dialogStyles.historyRow}>
@@ -243,6 +259,7 @@ export function HistoryDialog({
                         >
                           {formatRelativeTime(entry.at, room.now)}
                         </time>
+                        {replayButton}
                       </li>
                     )
                   }
@@ -296,6 +313,7 @@ export function HistoryDialog({
                           </span>
                         </span>
                       </button>
+                      {replayButton}
                     </li>
                   )
                 })}
@@ -304,6 +322,16 @@ export function HistoryDialog({
           )}
         </div>
       </div>
+      {selected && replay && room.game && (
+        <HistoryReplay
+          {...selected}
+          room={room}
+          clockOffset={clockOffset}
+          load={replay}
+          onBack={() => select(undefined)}
+          onClose={onClose}
+        />
+      )}
     </div>
   )
 }

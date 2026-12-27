@@ -103,6 +103,9 @@
 .head button:enabled:hover {
   background: #f9edda18;
 }
+.head .exit {
+  justify-self: end;
+}
 .nav {
   padding-block: 8px;
 }
