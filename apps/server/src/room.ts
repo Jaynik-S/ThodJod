@@ -10,6 +10,10 @@ import {
 } from '@thodjod/game-engine'
 import {
   avatars,
+  DEFAULT_HAND_SIZE,
+  maxHandSize,
+  MIN_HAND_SIZE,
+  validHandSize,
   playerColors,
   type Avatar,
   type PlayerColor,
@@ -39,6 +43,7 @@ export type Room = {
   version: number
   host: string
   locked: boolean
+  handSize: number
   players: Seat[]
   timer: Timer
   game: Game | null
@@ -57,6 +62,7 @@ export function newRoom(code: string, now: number): Room {
     version: 0,
     host: '',
     locked: false,
+    handSize: DEFAULT_HAND_SIZE,
     players: [],
     timer: { seconds: 60, mode: 'off' },
     game: null,
@@ -151,6 +157,12 @@ function forceDraw(r: Room, g: Game, now: number, skipped: boolean) {
     : 'The draw pile is empty'
   updateGame(r, autoDraw(g, now), now, entry, true)
 }
+function checkDeal(r: Room, size: number) {
+  requireRule(
+    validHandSize(size, r.players.length),
+    `Choose ${MIN_HAND_SIZE}–${maxHandSize(r.players.length)} cards per player to leave a draw pile.`,
+  )
+}
 export function execute(r: Room, actor: string, c: Command, now: number) {
   const p = r.players.find((p) => p.id === actor)
   requireRule(p && p.offline === null, 'Seat unavailable.')
@@ -180,15 +192,23 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       log(r, now, p.name + ' left')
       if (r.host === actor) transfer(r, now)
       break
+    case 'handSize':
+      host()
+      requireRule(!g, 'Hand size can only change in the lobby.')
+      checkDeal(r, a.handSize)
+      r.handSize = a.handSize
+      break
     case 'start':
       host()
       requireRule(!g && r.players.length >= 2, 'Need at least two players in the lobby.')
+      checkDeal(r, r.handSize)
       updateGame(
         r,
         startGame(
           r.players.map((s) => s.id),
           seed(),
           now,
+          r.handSize,
         ),
         now,
         'Game started',
@@ -304,6 +324,7 @@ export function view(r: Room, me: string, now: number): RoomView {
     now,
     host: r.host,
     locked: r.locked,
+    handSize: r.handSize,
     timer: r.timer,
     history: r.history,
     players: r.players.map(({ id, name, color, avatar, offline }) => ({

@@ -18,7 +18,13 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import type { Action, RoomView } from '@thodjod/shared'
+import {
+  maxHandSize,
+  MIN_HAND_SIZE,
+  validHandSize,
+  type Action,
+  type RoomView,
+} from '@thodjod/shared'
 import { FaultLineMark } from './BrandMark'
 import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
 import styles from './LobbyView.module.css'
@@ -62,7 +68,9 @@ export function LobbyView({
   }
 
   const hostPlayer = room.players.find((player) => player.id === room.host)
-  const canStart = room.players.length >= 2 && !pending && connected
+  const limit = maxHandSize(room.players.length)
+  const validDeal = validHandSize(room.handSize, room.players.length)
+  const canStart = validDeal && room.players.length >= 2 && !pending && connected
 
   return (
     <div className={styles.page}>
@@ -306,6 +314,40 @@ export function LobbyView({
             </ul>
 
             <div className={styles.cardFoot}>
+              <div className={styles.deal}>
+                <label htmlFor="hand-size">Cards per player</label>
+                {isHost ? (
+                  <select
+                    id="hand-size"
+                    value={room.handSize}
+                    aria-invalid={!validDeal}
+                    disabled={pending || !connected}
+                    onChange={(e) => send({ type: 'handSize', handSize: Number(e.target.value) })}
+                  >
+                    {!validDeal && (
+                      <option disabled value={room.handSize}>
+                        {room.handSize}
+                      </option>
+                    )}
+                    {Array.from(
+                      { length: limit - MIN_HAND_SIZE + 1 },
+                      (_, i) => i + MIN_HAND_SIZE,
+                    ).map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <strong>{room.handSize}</strong>
+                )}
+              </div>
+              {!validDeal && (
+                <p className={styles.dealWarning} role="alert">
+                  With {room.players.length} players, {isHost ? 'choose' : 'the host must choose'}{' '}
+                  {limit} or fewer cards each to leave a draw pile.
+                </p>
+              )}
               {isHost ? (
                 <>
                   <button
@@ -322,18 +364,15 @@ export function LobbyView({
                     )}
                     <span>{pending ? 'Starting…' : 'Start game'}</span>
                   </button>
-                  <p className={styles.metaFoot}>
-                    {room.players.length < 2
-                      ? 'Need at least 2 players to start · 12 cards each'
-                      : '2–8 players · 12 cards each'}
-                  </p>
+                  {room.players.length < 2 && (
+                    <p className={styles.metaFoot}>Need at least 2 players to start</p>
+                  )}
                 </>
               ) : (
                 <>
                   <div className={styles.waitingBox}>
                     Waiting for {hostPlayer?.name ?? 'the host'} to start the game…
                   </div>
-                  <p className={styles.metaFoot}>2–8 players · 12 cards each</p>
                 </>
               )}
             </div>

@@ -1,7 +1,6 @@
-import type { Group } from '@thodjod/shared'
+import { TOTAL_CARDS, type Group } from '@thodjod/shared'
 
-export const TOTAL_CARDS = 156
-export const HAND_SIZE = 12
+export { TOTAL_CARDS }
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 8
 export const UNDO_LIMIT = 40

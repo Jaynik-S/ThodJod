@@ -54,8 +54,8 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
             <h3 className={styles.ruleHeading}>Setup</h3>
             <ul className={styles.ruleList}>
               <li>
-                Deal <strong>12 cards</strong> each from three decks to <strong>2–8 players</strong>
-                .
+                Three decks serve <strong>2–8 players</strong>. The host chooses 3–30 cards each (16
+                by default), leaving at least one card in the draw pile.
               </li>
             </ul>
           </div>

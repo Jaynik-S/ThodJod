@@ -152,7 +152,7 @@ describe('startGame & conservation', () => {
     expect(() => startGame(['a', 'b'], 1, Number.POSITIVE_INFINITY)).toThrow()
   })
 
-  it('deals 12 cards each deterministically with random first player and full conservation', () => {
+  it('deals 16 cards each deterministically with random first player and full conservation', () => {
     const ids = ['p1', 'p2', 'p3', 'p4']
     const g1 = startGame(ids, 42, 5000)
     const g2 = startGame(ids, 42, 5000)
@@ -165,9 +165,9 @@ describe('startGame & conservation', () => {
     expect(g1.startedAt).toBe(5000)
     expect(ids).toContain(g1.active)
     for (const id of ids) {
-      expect(g1.hands[id]).toHaveLength(12)
+      expect(g1.hands[id]).toHaveLength(16)
     }
-    expect(g1.pile).toHaveLength(TOTAL_CARDS - ids.length * 12)
+    expect(g1.pile).toHaveLength(TOTAL_CARDS - ids.length * 16)
     assertConservation(g1)
 
     // Random first player varies across seeds

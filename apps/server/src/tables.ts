@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { assertConservation } from '@thodjod/game-engine'
-import type { Entry, Command, RoomView } from '@thodjod/shared'
+import { DEFAULT_HAND_SIZE, type Entry, type Command, type RoomView } from '@thodjod/shared'
 import {
   type Room,
   Refused,
@@ -51,6 +51,8 @@ export class Tables {
     const now = this.clock()
     for (const room of await this.db.load()) {
       restoreAvatars(room)
+      // Games saved before configurable deals always started with twelve.
+      room.handSize ??= room.game ? 12 : DEFAULT_HAND_SIZE
       room.reviewFrom ??= room.game?.turn ?? 1
       room.timer = normalizeTimer(room.timer)
       if (room.game) assertConservation(room.game)

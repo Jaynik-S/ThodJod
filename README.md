@@ -6,7 +6,7 @@
 
 **Split the stacks. Make them whole.**
 
-2–8 players · 3 decks · 12 cards each
+2–8 players · 3 decks · 16 cards each by default
 
 **[Play ThodJod on Google Cloud](https://thodjod.duckdns.org/)**
 
@@ -24,7 +24,7 @@ Choose **Create room** and share the five-character code. Friends can enter it u
 
 ![Two players in the lobby with the room code, critter picker, seat colors and Start game button](docs/assets/lobby.png)
 
-Pick a critter and color. Once two players are seated, the host can lock the room and press **Start game**. Each player gets 12 private cards. A random player goes first.
+Pick a critter and color. The host can set **Cards per player** in the lobby (3–30, default 16). At least one of the 156 cards must remain in the draw pile. If more players join, the host may need to lower the setting before starting. Once two players are seated, the host can lock the room and press **Start game**. A random player goes first.
 
 A **set** has three or four cards of one rank in different suits. A **run** has at least three consecutive cards of one suit. Aces can go low or high, but K–A–2 cannot wrap around.
 

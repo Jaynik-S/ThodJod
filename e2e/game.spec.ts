@@ -102,6 +102,11 @@ function fullTable() {
   return { r, seats }
 }
 const eight = fullTable()
+const lobby = newRoom('DEALS', Date.now())
+const lobbyHost = join(lobby, 'Host', Date.now())
+for (const name of ['A', 'B', 'C', 'D']) join(lobby, name, Date.now())
+lobby.handSize = 30
+lobby.version = 1
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
@@ -153,6 +158,7 @@ test.beforeAll(async () => {
   await pool.query('CREATE SCHEMA ' + schema)
   await db.migrate()
   await db.save(eight.r)
+  await db.save(lobby)
   await db.save(split.r)
   await db.save(crowd.r)
   await db.save(finish.r)
@@ -185,6 +191,39 @@ test('a full table keeps compact critters and the active player badge', async ({
   await guest.close()
 })
 
+test('a sixth join keeps the oversized deal visible until the host lowers it', async ({
+  page,
+  browser,
+}) => {
+  await page.addInitScript(
+    (token) =>
+      localStorage.setItem(
+        'thodjod.seat',
+        JSON.stringify({ type: 'resume', code: 'DEALS', token }),
+      ),
+    lobbyHost.token,
+  )
+  await page.goto(origin)
+  const start = page.getByRole('button', { name: 'Start game' })
+  await expect(start).toBeEnabled()
+  const guest = await browser.newPage()
+  await guest.goto(origin)
+  await guest.getByRole('tab', { name: 'Join room' }).click()
+  await guest.locator('#entry-name').fill('Six')
+  await guest.locator('#entry-code').fill('DEALS')
+  await guest.getByRole('button', { name: 'Join room' }).click()
+  for (const p of [page, guest]) await expect(p.getByRole('alert')).toContainText('25 or fewer')
+  const size = page.getByLabel('Cards per player')
+  await expect(size).toHaveValue('30')
+  await expect(start).toBeDisabled()
+  await size.selectOption('25')
+  await expect(start).toBeEnabled()
+  await start.click()
+  await expect(guest.locator('[data-card]')).toHaveCount(25)
+  expect((await saved('DEALS')).game!.pile).toHaveLength(6)
+  await guest.close()
+})
+
 test('two browsers create, join, draw privately, reload and switch turns', async ({
   page,
   browser,
@@ -210,6 +249,13 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   await b.locator('#entry-code').fill(code)
   await b.getByRole('button', { name: 'Join room' }).click()
   await expect(start).toBeEnabled()
+  const size = page.getByLabel('Cards per player')
+  await expect(size).toHaveValue('16')
+  await expect(b.getByRole('combobox')).toHaveCount(0)
+  await size.selectOption('30')
+  await expect(b.getByText('30', { exact: true })).toBeVisible()
+  await size.selectOption('16')
+  await expect(b.getByText('16', { exact: true })).toBeVisible()
   const critters = page.getByRole('group', { name: 'Critter' })
   await expect(critters.getByRole('button')).toHaveCount(12)
   await expect(page.getByRole('group', { name: 'Seat color' }).getByRole('button')).toHaveCount(8)
@@ -222,10 +268,10 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   await expect(page.getByRole('button', { name: 'Duck', pressed: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('lobby.png') })
   await start.click()
-  for (const p of [page, b]) await expect(p.locator('[data-card]')).toHaveCount(12)
+  for (const p of [page, b]) await expect(p.locator('[data-card]')).toHaveCount(16)
   const [a, next] = (await draw(page).isEnabled()) ? [page, b] : [b, page]
   await draw(a).click()
-  await expect(a.locator('[data-card]')).toHaveCount(13)
+  await expect(a.locator('[data-card]')).toHaveCount(17)
   await expect(draw(next)).toBeEnabled()
   const ids = async (p: Page) =>
     p
@@ -234,7 +280,7 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   const before = await ids(a)
   expect((await ids(next)).filter((id) => before.includes(id))).toEqual([])
   await a.reload()
-  await expect(a.locator('[data-card]')).toHaveCount(13)
+  await expect(a.locator('[data-card]')).toHaveCount(17)
   expect(await ids(a)).toEqual(before)
   await draw(next).click()
   await expect(draw(a)).toBeEnabled()
@@ -244,7 +290,7 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   await b.locator('#entry-name').fill('Maya Chen')
   await b.locator('#entry-code').fill(code)
   await b.getByRole('button', { name: 'Join room' }).click()
-  await expect(b.locator('[data-card]')).toHaveCount(13)
+  await expect(b.locator('[data-card]')).toHaveCount(17)
   await b.close()
 })
 test('split, rejoin, reset and recover draft after a process crash, then play the physical duplicate', async ({

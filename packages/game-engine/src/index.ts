@@ -1,9 +1,8 @@
-import type { GameAction, Group } from '@thodjod/shared'
+import { DEFAULT_HAND_SIZE, validHandSize, type GameAction, type Group } from '@thodjod/shared'
 import { isMeld, sortMeld, validBoard } from './meld.js'
 import { findOpenSpace } from './placement.js'
 import { createRng, shuffle, type Entropy } from './rng.js'
 import {
-  HAND_SIZE,
   MAX_PLAYERS,
   MAX_X,
   MAX_Y,
@@ -173,10 +172,16 @@ function finishDraw(game: Game, actor: string, committedBoard: Group[], now: num
   }
 }
 
-export function startGame(ids: string[], seed: Entropy, now: number): Game {
+export function startGame(
+  ids: string[],
+  seed: Entropy,
+  now: number,
+  handSize = DEFAULT_HAND_SIZE,
+): Game {
   if (ids.length < MIN_PLAYERS || ids.length > MAX_PLAYERS) {
     throw new Error('Game requires between 2 and 8 players')
   }
+  if (!validHandSize(handSize, ids.length)) throw new Error('Invalid starting hand size')
   assertFiniteNumber(now, 'Invalid timestamp')
 
   const seenIds = new Set<string>()
@@ -196,8 +201,8 @@ export function startGame(ids: string[], seed: Entropy, now: number): Game {
   const hands: Record<string, number[]> = {}
   let cursor = 0
   for (let i = 0; i < ids.length; i++) {
-    hands[ids[i]!] = deck.slice(cursor, cursor + HAND_SIZE)
-    cursor += HAND_SIZE
+    hands[ids[i]!] = deck.slice(cursor, cursor + handSize)
+    cursor += handSize
   }
 
   return {

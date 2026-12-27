@@ -90,7 +90,7 @@ export function EntryView({
               <span>·</span>
               <span>3 decks</span>
               <span>·</span>
-              <span>12 cards each</span>
+              <span>16 cards by default</span>
             </div>
           </section>
 
