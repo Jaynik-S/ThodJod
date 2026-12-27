@@ -369,7 +369,36 @@ describe('authoritative room commands', () => {
     elapse(10000)
     await expect(server2.command(host.peer, cmd(host, { type: 'skip' }))).rejects.toThrow(/active/)
   })
-  it('serializes concurrent Grace skip against active turn play/draw and duplicate skip', async () => {
+  it('preserves an overtime winning play ahead of a stale Grace skip', async () => {
+    const { open, host, other, send, start, saved, elapse, resume } = await setup()
+    await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
+    await start()
+    const g = saved().game!
+    const actor = other.room.me
+    g.active = actor
+    g.board = [{ x: 50, y: 80, cards: [0, 1, 2] }]
+    g.turnStart = structuredClone(g.board)
+    g.hands = { [actor]: [3], [host.room.me]: [4, 5] }
+    g.pile = Array.from({ length: 150 }, (_, i) => i + 6)
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+    elapse(5100)
+    const results = await Promise.allSettled([
+      next.command(other.peer, cmd(other, { type: 'play', card: 3, to: 0, index: 3 })),
+      next.command(host.peer, cmd(host, { type: 'skip' })),
+    ])
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    const ended = saved().game!
+    expect(ended.active).toBeNull()
+    expect(ended.placements[0]).toEqual({ id: actor, rank: 1 })
+    expect(ended.board[0].cards).toEqual([0, 1, 2, 3])
+    expect(ended.pile).toEqual(g.pile)
+    expect(saved().draws).toEqual({})
+    assertConservation(ended)
+  })
+  it('serializes concurrent Grace skip against active turn draw and duplicate skip', async () => {
     const { tables, host, other, send, start, active, elapse, saved } = await setup()
     await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
     await start()
@@ -482,6 +511,25 @@ describe('authoritative room commands', () => {
       assertConservation(saved().game!)
     },
   )
+  it('restores an overdue disconnect exactly once across repeated restarts', async () => {
+    const { tables, open, host, other, start, send, active, saved, elapse, resume } = await setup()
+    await start()
+    if (active() !== other) await send(host, { type: 'draw' })
+    await tables.disconnect(other.peer)
+    const before = saved().game!
+    elapse(60_000)
+    await open().restore()
+    const next = open()
+    await next.restore()
+    await resume(other, next)
+    await resume(host, next)
+    await next.sweep()
+    expect(other.room.game!.hand).toEqual([...before.hands[other.room.me], before.pile[0]])
+    expect(saved().game!.pile).toEqual(before.pile.slice(1))
+    expect(saved().game!.turn).toBe(before.turn + 1)
+    expect(saved().draws?.[other.room.me]).toHaveLength(1)
+    assertConservation(saved().game!)
+  })
   it('persists exact seat, hand and deadlines and auto draws once on late restart', async () => {
     const { open, host, send, start, elapse, resume, active, saved } = await setup()
     await send(host, { type: 'timer', timer: { mode: 'auto', seconds: 5 } })
