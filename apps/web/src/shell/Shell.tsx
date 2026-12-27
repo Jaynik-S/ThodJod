@@ -4,6 +4,7 @@ import { AlertCircle, WifiOff, X } from 'lucide-react'
 import type { Action, Entry, RoomView } from '@thodjod/shared'
 import { FinalRankingOverlay, HowToPlayDialog, MenuDrawer, PlacementToast } from './Dialogs'
 import { HistoryDialog } from './HistoryDialog'
+import type { LoadReplay } from './HistoryReplay'
 import { Table } from '../table/Table'
 import { MissReview, type LoadReview } from './MissReview'
 import { EntryView } from './EntryView'
@@ -26,6 +27,7 @@ export function Shell({
   enter,
   send,
   review,
+  replay,
   pending,
   connected,
   error,
@@ -37,6 +39,7 @@ export function Shell({
   enter: (request: Entry) => void
   send: (action: Action) => void
   review: LoadReview
+  replay: LoadReplay
   pending: boolean
   connected: boolean
   error: string | null
@@ -280,7 +283,13 @@ export function Shell({
         <MissReview key={room.me} room={room} load={review} onClose={() => setDialog(null)} />
       )}
       {dialog === 'history' && (
-        <HistoryDialog room={room} onLocate={locate} onClose={() => setDialog(null)} />
+        <HistoryDialog
+          room={room}
+          onLocate={locate}
+          onClose={() => setDialog(null)}
+          replay={replay}
+          clockOffset={clockOffset}
+        />
       )}
       {dialog === 'menu' && (
         <MenuDrawer

@@ -21,8 +21,10 @@ import {
   type DrawSnapshot,
   type RoomView,
   type Timer,
+  type TurnReplay,
 } from '@thodjod/shared'
 import { playedEntry } from './history.js'
+import { recordTurn, type ReplayDraft } from './replay.js'
 
 const colors = Object.values(playerColors)
 const disconnectGrace = 60_000
@@ -51,6 +53,8 @@ export type Room = {
   gameEndedAt?: number
   deadline: number | null
   history: RoomView['history']
+  replayDraft?: ReplayDraft
+  replays?: Record<number, TurnReplay>
   draws?: Record<string, DrawSnapshot[]>
   reviewFrom?: number
   recent: string[]
@@ -88,7 +92,10 @@ export function normalizeTimer(timer: { seconds: number; mode: string }): Timer 
 type HistoryEntry = RoomView['history'][number]
 function log(r: Room, at: number, entry: string | Omit<HistoryEntry, 'at'>) {
   r.history.push(typeof entry === 'string' ? { at, text: entry } : { at, ...entry })
-  if (r.history.length > 120) r.history.shift()
+  if (r.history.length > 120) {
+    const expired = r.history.shift()!.replayTurn
+    if (expired !== undefined && r.replays) delete r.replays[expired]
+  }
 }
 function unusedAvatar(room: Room) {
   return avatars.find((avatar) => !room.players.some((p) => p.avatar === avatar))!
@@ -162,6 +169,7 @@ function updateGame(
     const player = r.players.find((p) => p.id === place.id)
     if (player) log(r, now, player.name + ' placed #' + place.rank)
   }
+  if (!g.active || previous?.turn !== g.turn) delete r.replayDraft
   r.game = g
   if (!g.active || previous?.turn !== g.turn) setTimer(r, now)
   if (!g.active) log(r, now, 'Game over')
@@ -300,7 +308,11 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
                 ? p.name + ' drew a card'
                 : 'The draw pile is empty'
               : undefined
-      updateGame(r, next, now, entry)
+      const replayTurn = recordTurn(r, g, next, a.type)
+      const recorded = entry && replayTurn
+        ? { ...(typeof entry === 'string' ? { text: entry } : entry), replayTurn }
+        : entry
+      updateGame(r, next, now, recorded)
     }
   }
   r.recent.push(key)

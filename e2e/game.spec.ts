@@ -147,6 +147,26 @@ const shuffle = reviewFixture(
   [[16, 17], [8]],
   [18, 19],
 )
+const replay = reviewFixture(
+  'REPLY',
+  [[0, 1, 2, 3, 4]],
+  [
+    [54, 8],
+    [13, 14, 15, 19],
+  ],
+  [20],
+)
+function seedReplay(action: Parameters<typeof execute>[2]['action']) {
+  const { r } = replay
+  execute(r, r.game!.active!, { id: randomUUID(), version: r.version, action }, Date.now())
+}
+seedReplay({ type: 'move', card: 0, to: null, index: 0, x: 350, y: 90 })
+seedReplay({ type: 'draw' })
+seedReplay({ type: 'meld', cards: [13, 14, 15] })
+seedReplay({ type: 'move', card: 2, to: null, index: 0, x: 220, y: 90 })
+seedReplay({ type: 'play', card: 54, to: 0, index: 2 })
+// Resume host and active seat together if earlier tests outlast disconnect grace.
+replay.r.host = replay.seats[1].seat.id
 const sorted = fixture('SORTS')
 const boxes = fixture('BOXES')
 boxes.r.game!.board[0].y = 800
@@ -194,6 +214,7 @@ test.beforeAll(async () => {
   await db.save(finish.r)
   await db.save(review.r)
   await db.save(shuffle.r)
+  await db.save(replay.r)
   await db.save(sorted.r)
   await db.save(boxes.r)
   await db.save(grace.r)
@@ -750,6 +771,62 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
   await other.close()
 })
 
+test('History plays only public steps and returns to the live table on your turn', async ({
+  browser,
+}) => {
+  const active = await restore(browser, replay, 1)
+  const viewer = await restore(browser, replay)
+  await expect(draw(active)).toBeEnabled()
+  await configureTimer(active, 'grace')
+  await viewer.getByRole('button', { name: 'History' }).click()
+  const history = viewer.getByRole('dialog', { name: 'History' })
+  const buttons = history.getByRole('button', { name: 'Replay' })
+  await expect(buttons).toHaveCount(3)
+  const before = await saved('REPLY')
+  await buttons.first().click()
+  const modal = viewer.getByRole('dialog', { name: 'Turn replay' })
+  const control = (name: string) => modal.getByRole('button', { name, exact: true })
+  await control('Pause').click()
+  const surface = modal.getByTestId('review-board')
+  await expect(modal.getByText('Step 0 of 4')).toBeVisible()
+  await expect(modal.getByTestId('review-hand')).toHaveCount(0)
+  await expect(surface.locator('[data-review-card="54"]')).toHaveCount(0)
+  await expect(modal.getByRole('timer')).toBeVisible()
+  await control('Play').click()
+  await expect(surface.locator('[data-current]')).toHaveAttribute('data-review-card', '2')
+  await control('Pause').click()
+  await expect
+    .poll(() => modal.evaluate((el) => el.getAnimations({ subtree: true }).length))
+    .toBe(1)
+  for (const id of [3, 4, 54]) {
+    await control('Step').click()
+    await expect(surface.locator('[data-current]')).toHaveAttribute('data-review-card', String(id))
+  }
+  await expect(surface.locator('[data-played]')).toBeVisible()
+  await viewer.screenshot({ path: test.info().outputPath('turn-replay.png') })
+  await control('Reset').click()
+  await expect(surface.locator('[data-review-card="54"]')).toHaveCount(0)
+  await control('History').click()
+  await viewer.emulateMedia({ reducedMotion: 'reduce' })
+  await buttons.last().click()
+  await control('Pause').click()
+  await expect(modal.getByText('Step 0 of 5')).toBeVisible()
+  await control('Step').click()
+  await expect(surface.locator('[data-current]')).toHaveAttribute('data-review-card', '0')
+  expect(await modal.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+  await expect(modal.locator('[data-review-card="20"]')).toHaveCount(0)
+  await expect(modal.getByTestId('review-hand')).toHaveCount(0)
+  expect((await saved('REPLY')).game).toEqual(before.game)
+  expect((await saved('REPLY')).deadline).toBe(before.deadline)
+  await control('Play').click()
+  await draw(active).click()
+  await expect(modal).toHaveCount(0)
+  await expect(history).toHaveCount(0)
+  await expect(draw(viewer)).toBeEnabled()
+  await viewer.close()
+  await active.close()
+})
+
 test('Miss Review unlocks per finisher and replays private manual and timer misses', async ({
   browser,
 }) => {
@@ -795,6 +872,8 @@ test('Miss Review unlocks per finisher and replays private manual and timer miss
   await expect(highlights).toHaveCount(4)
   await expect(dialog.getByText('New trio')).toBeVisible()
   await button(host, 'Play').click()
+  await expect(played).toHaveCount(1)
+  await expect(played).toHaveCount(2)
   await expect(played).toHaveCount(3)
   await expect(hand.locator('[data-review-card="55"]')).toBeVisible()
   await button(host, 'Next option').click()
@@ -803,9 +882,7 @@ test('Miss Review unlocks per finisher and replays private manual and timer miss
   await host.screenshot({ path: test.info().outputPath('miss-review.png') })
   const before = await saved('MISSD')
   await button(host, 'Step').click()
-  await expect(dialog.getByText('Ready to place')).toBeVisible()
-  await expect(played).toHaveCount(0)
-  await button(host, 'Step').click()
+  await expect(dialog.getByText('Step 1 of 1')).toBeVisible()
   await expect(played).toHaveAttribute('data-review-card', '3')
   await expect(hand.locator('[data-review-card="55"]')).toBeVisible()
   await button(host, 'Replay').click()
@@ -861,7 +938,12 @@ test('Miss Review splits the board before dropping a card and shows a clean game
   const groups = surface.locator('[data-involved]')
   await expect(groups).toHaveCount(2)
   await expect(groups.first().locator('[data-review-card]')).toHaveCount(7)
-  await other.getByRole('button', { name: 'Step', exact: true }).click()
+  for (const id of [3, 4, 5, 6, 30, 31, 32]) {
+    await other.getByRole('button', { name: 'Step', exact: true }).click()
+    await expect(surface.locator('[data-current]')).toHaveAttribute('data-review-card', String(id))
+    await expect(surface.locator('[data-review-card]')).toHaveCount(11)
+    await expect(surface.locator('[data-played]')).toHaveCount(0)
+  }
   await expect(groups).toHaveCount(4)
   await expect(surface.locator('[data-destination] [data-review-card]')).toHaveCount(2)
   await expect(hand.locator('[data-highlight]')).toHaveAttribute('data-review-card', '16')

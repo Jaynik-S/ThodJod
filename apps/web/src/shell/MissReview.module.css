@@ -23,6 +23,14 @@
   flex: 1;
   min-height: 330px;
 }
+@media (prefers-reduced-motion: reduce) {
+  .review *,
+  .review *::before,
+  .review *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 .head,
 .nav,
 .controls,
@@ -94,6 +102,9 @@
 }
 .head button:enabled:hover {
   background: #f9edda18;
+}
+.head .exit {
+  justify-self: end;
 }
 .nav {
   padding-block: 8px;
@@ -168,7 +179,8 @@
   box-shadow: 0 2px 4px #40231b25;
   background: var(--paper);
 }
-.card[data-played] {
+.card[data-played],
+.card[data-current] {
   background: #ffedb3;
   box-shadow: inset 0 0 0 2px var(--gold);
 }

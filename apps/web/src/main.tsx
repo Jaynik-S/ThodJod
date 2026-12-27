@@ -142,7 +142,12 @@ function App() {
     <Shell
       {...{ room, invite, enter, send, review, pending, connected, error, clockOffset }}
       dismiss={() => setError(null)}
+      replay={replay}
     />
   )
+}
+async function replay(turn: number) {
+  if (!socket.connected) throw new Error('Offline')
+  return socket.timeout(10000).emitWithAck('replay', turn)
 }
 createRoot(document.getElementById('root')!).render(<App />)

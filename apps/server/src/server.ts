@@ -137,6 +137,10 @@ export async function server(config: {
       }
     }
     // Independent of the command queue and its fatal persistence handler.
+    socket.on('replay', (turn, reply) => {
+      if (typeof reply !== 'function' || closing) return
+      reply(!overLimit() && Number.isSafeInteger(turn) ? tables.replay(peer, turn) : null)
+    })
     socket.on('review', async (player, reply) => {
       if (typeof reply !== 'function' || closing) return
       if (overLimit() || typeof player !== 'string')
