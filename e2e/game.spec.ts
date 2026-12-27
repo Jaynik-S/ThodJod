@@ -153,6 +153,8 @@ seedReplay({ type: 'draw' })
 seedReplay({ type: 'meld', cards: [13, 14, 15] })
 seedReplay({ type: 'move', card: 2, to: null, index: 0, x: 220, y: 90 })
 seedReplay({ type: 'play', card: 54, to: 0, index: 2 })
+// Resume host and active seat together if earlier tests outlast disconnect grace.
+replay.r.host = replay.seats[1].seat.id
 const sorted = fixture('SORTS')
 const grace = fixture('GRACE')
 grace.r.game!.active = grace.seats[1].seat.id
@@ -499,10 +501,10 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
 test('History plays only public steps and returns to the live table on your turn', async ({
   browser,
 }) => {
-  const viewer = await restore(browser, replay)
   const active = await restore(browser, replay, 1)
+  const viewer = await restore(browser, replay)
   await expect(draw(active)).toBeEnabled()
-  await configureTimer(viewer, 'grace')
+  await configureTimer(active, 'grace')
   await viewer.getByRole('button', { name: 'History' }).click()
   const history = viewer.getByRole('dialog', { name: 'History' })
   const buttons = history.getByRole('button', { name: 'Replay' })
