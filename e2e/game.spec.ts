@@ -136,6 +136,9 @@ const shuffle = reviewFixture(
   [18, 19],
 )
 const sorted = fixture('SORTS')
+const boxes = fixture('BOXES')
+boxes.r.game!.board[0].y = 800
+boxes.r.game!.turnStart = structuredClone(boxes.r.game!.board)
 const grace = fixture('GRACE')
 grace.r.game!.active = grace.seats[1].seat.id
 async function restore(browser: Browser, fixture: typeof split, seat = 0) {
@@ -159,6 +162,7 @@ test.beforeAll(async () => {
   await db.save(review.r)
   await db.save(shuffle.r)
   await db.save(sorted.r)
+  await db.save(boxes.r)
   await db.save(grace.r)
   await launch()
 })
@@ -625,4 +629,89 @@ test('Miss Review splits the board before dropping a card and shows a clean game
   await other.screenshot({ path: test.info().outputPath('mobile-review.png') })
   await other.close()
   await host.close()
+})
+
+test('right-drag selects touched stacks and moves them as a single draft edit', async ({
+  browser,
+}) => {
+  const page = await restore(browser, boxes)
+  const other = await restore(browser, boxes, 1)
+  const selected = (p: Page) => board(p).locator('[data-stack-selected]')
+  for (const p of [page, other]) {
+    await p.setViewportSize({ width: 1024, height: 760 })
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await card(p, 4).scrollIntoViewIfNeeded()
+  }
+  await card(page, 4).click()
+  await page.getByRole('button', { name: 'Split off' }).click()
+  await expect(board(other).locator('[data-group]')).toHaveCount(2)
+  const before = await saved('BOXES')
+  const original = before.game!.board
+  expect(original.map((g) => g.cards)).toEqual([[0, 1, 2, 3], [4]])
+  async function point(p: Page, x: number, y: number) {
+    const rect = (await board(p).boundingBox())!
+    const scale = rect.width / 1360
+    expect(scale).toBeLessThan(1)
+    expect(rect.y).toBeLessThan(0)
+    await p.mouse.move(rect.x + x * scale, rect.y + y * scale, { steps: 4 })
+  }
+  async function select(p: Page) {
+    // Start inside the singleton and catch just the bottom card of the adjacent stack.
+    await point(p, 280, 944)
+    await p.mouse.down({ button: 'right' })
+    await point(p, 230, 921)
+    await p.mouse.up({ button: 'right' })
+  }
+  await select(other)
+  await expect(selected(other)).toHaveCount(0)
+  await select(page)
+  await expect(selected(page)).toHaveCount(2)
+  await expect(board(page).locator('[aria-pressed=true]')).toHaveCount(5)
+  await expect(selected(other)).toHaveCount(0)
+  await point(page, 380, 910)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(selected(page)).toHaveCount(0)
+  await select(page)
+  await point(page, 198, 916)
+  await page.mouse.down()
+  await point(page, 358, 836)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(selected(page)).toHaveCount(0)
+  expect((await saved('BOXES')).version).toBe(before.version)
+  await select(page)
+  await point(page, 198, 916)
+  await page.mouse.down()
+  await point(page, 358, 836)
+  await expect(page.locator('[data-moving] [data-stack-selected]')).toHaveCount(2)
+  await page.screenshot({ path: test.info().outputPath('moving-stacks.png') })
+  await page.mouse.up()
+  await expect.poll(async () => (await saved('BOXES')).version).toBe(before.version + 1)
+  const after = (await saved('BOXES')).game!
+  const dx = after.board[0].x - original[0].x
+  const dy = after.board[0].y - original[0].y
+  expect(Math.abs(dx - 160)).toBeLessThan(2)
+  expect(Math.abs(dy + 80)).toBeLessThan(2)
+  expect(after.board).toEqual(original.map((g) => ({ ...g, x: g.x + dx, y: g.y + dy })))
+  expect(after.undo).toEqual([...before.game!.undo, original])
+  await expect(board(other).locator('[data-group="4"]')).toHaveCSS('left', after.board[1].x + 'px')
+  await expect(selected(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => (await saved('BOXES')).game!.board).toEqual(original)
+  await page.getByRole('button', { name: /reset turn/i }).click()
+  await expect(draw(page)).toBeEnabled()
+  // A room version change while dragging must cancel the gesture, even on the same turn.
+  await select(page)
+  await expect(selected(page)).toHaveCount(1)
+  await point(page, 198, 916)
+  await page.mouse.down()
+  await point(page, 358, 836)
+  await expect(page.locator('[data-moving]')).toHaveCount(1)
+  await other.close()
+  await expect(selected(page)).toHaveCount(0)
+  await page.mouse.up()
+  await expect(draw(page)).toBeEnabled()
+  expect((await saved('BOXES')).game!.board).toEqual(boxes.r.game!.turnStart)
+  await page.close()
 })
