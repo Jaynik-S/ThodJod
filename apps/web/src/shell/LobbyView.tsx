@@ -9,6 +9,7 @@ import {
   Copy,
   Crown,
   History,
+  Link2,
   Loader2,
   Lock,
   LogOut,
@@ -18,8 +19,15 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import type { Action, RoomView } from '@thodjod/shared'
+import {
+  maxHandSize,
+  MIN_HAND_SIZE,
+  validHandSize,
+  type Action,
+  type RoomView,
+} from '@thodjod/shared'
 import { FaultLineMark } from './BrandMark'
+import { roomLink } from '../roomLinks'
 import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
 import styles from './LobbyView.module.css'
 
@@ -48,21 +56,23 @@ export function LobbyView({
   onOpenMenu,
   onOpenRules,
 }: LobbyViewProps) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null)
 
   useEffect(() => {
     if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1800)
+    const timer = window.setTimeout(() => setCopied(null), 1800)
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  const handleCopy = async () => {
-    const ok = await copyToClipboard(room.code)
-    if (ok) setCopied(true)
+  const handleCopy = async (type: 'code' | 'link' = 'code') => {
+    const ok = await copyToClipboard(type === 'link' ? roomLink(room.code) : room.code)
+    if (ok) setCopied(type)
   }
 
   const hostPlayer = room.players.find((player) => player.id === room.host)
-  const canStart = room.players.length >= 2 && !pending && connected
+  const limit = maxHandSize(room.players.length)
+  const validDeal = validHandSize(room.handSize, room.players.length)
+  const canStart = validDeal && room.players.length >= 2 && !pending && connected
 
   return (
     <div className={styles.page}>
@@ -75,20 +85,20 @@ export function LobbyView({
           <span className={styles.divider} aria-hidden="true" />
           <button
             type="button"
-            className={`${styles.codeBtn} ${copied ? styles.codeCopied : ''}`}
+            className={`${styles.codeBtn} ${copied === 'code' ? styles.codeCopied : ''}`}
             onClick={() => void handleCopy()}
             aria-label={`Copy room code ${room.code}`}
             title="Copy room code"
           >
             <span>{room.code}</span>
-            {copied ? (
+            {copied === 'code' ? (
               <Check size={13} aria-hidden="true" />
             ) : (
               <Copy size={13} aria-hidden="true" />
             )}
           </button>
           <span className={styles.srOnly} aria-live="polite">
-            {copied ? `Room code ${room.code} copied` : ''}
+            {copied ? `Room ${copied} copied` : ''}
           </span>
         </div>
 
@@ -151,14 +161,14 @@ export function LobbyView({
             <h1 id="lobby-heading" className={styles.title}>
               {room.locked ? 'Room locked' : 'Your table'}
             </h1>
-            <p className={styles.subtitle}>Share this code with your players.</p>
+            <p className={styles.subtitle}>Share the code or invite link with your players.</p>
 
             <div className={styles.codeRow}>
               <span className={styles.bigCode} aria-label={`Room code ${room.code}`}>
                 {room.code}
               </span>
               <button type="button" className={styles.copyPill} onClick={() => void handleCopy()}>
-                {copied ? (
+                {copied === 'code' ? (
                   <>
                     <Check size={15} aria-hidden="true" />
                     <span>Copied</span>
@@ -169,6 +179,18 @@ export function LobbyView({
                     <span>Copy code</span>
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                className={styles.copyPill}
+                onClick={() => void handleCopy('link')}
+              >
+                {copied === 'link' ? (
+                  <Check size={15} aria-hidden="true" />
+                ) : (
+                  <Link2 size={15} aria-hidden="true" />
+                )}
+                <span>{copied === 'link' ? 'Copied' : 'Copy link'}</span>
               </button>
             </div>
 
@@ -306,6 +328,40 @@ export function LobbyView({
             </ul>
 
             <div className={styles.cardFoot}>
+              <div className={styles.deal}>
+                <label htmlFor="hand-size">Cards per player</label>
+                {isHost ? (
+                  <select
+                    id="hand-size"
+                    value={room.handSize}
+                    aria-invalid={!validDeal}
+                    disabled={pending || !connected}
+                    onChange={(e) => send({ type: 'handSize', handSize: Number(e.target.value) })}
+                  >
+                    {!validDeal && (
+                      <option disabled value={room.handSize}>
+                        {room.handSize}
+                      </option>
+                    )}
+                    {Array.from(
+                      { length: limit - MIN_HAND_SIZE + 1 },
+                      (_, i) => i + MIN_HAND_SIZE,
+                    ).map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <strong>{room.handSize}</strong>
+                )}
+              </div>
+              {!validDeal && (
+                <p className={styles.dealWarning} role="alert">
+                  With {room.players.length} players, {isHost ? 'choose' : 'the host must choose'}{' '}
+                  {limit} or fewer cards each to leave a draw pile.
+                </p>
+              )}
               {isHost ? (
                 <>
                   <button
@@ -322,18 +378,15 @@ export function LobbyView({
                     )}
                     <span>{pending ? 'Starting…' : 'Start game'}</span>
                   </button>
-                  <p className={styles.metaFoot}>
-                    {room.players.length < 2
-                      ? 'Need at least 2 players to start · 12 cards each'
-                      : '2–8 players · 12 cards each'}
-                  </p>
+                  {room.players.length < 2 && (
+                    <p className={styles.metaFoot}>Need at least 2 players to start</p>
+                  )}
                 </>
               ) : (
                 <>
                   <div className={styles.waitingBox}>
                     Waiting for {hostPlayer?.name ?? 'the host'} to start the game…
                   </div>
-                  <p className={styles.metaFoot}>2–8 players · 12 cards each</p>
                 </>
               )}
             </div>

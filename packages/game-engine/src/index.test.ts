@@ -152,7 +152,7 @@ describe('startGame & conservation', () => {
     expect(() => startGame(['a', 'b'], 1, Number.POSITIVE_INFINITY)).toThrow()
   })
 
-  it('deals 12 cards each deterministically with random first player and full conservation', () => {
+  it('deals 16 cards each deterministically with random first player and full conservation', () => {
     const ids = ['p1', 'p2', 'p3', 'p4']
     const g1 = startGame(ids, 42, 5000)
     const g2 = startGame(ids, 42, 5000)
@@ -165,9 +165,9 @@ describe('startGame & conservation', () => {
     expect(g1.startedAt).toBe(5000)
     expect(ids).toContain(g1.active)
     for (const id of ids) {
-      expect(g1.hands[id]).toHaveLength(12)
+      expect(g1.hands[id]).toHaveLength(16)
     }
-    expect(g1.pile).toHaveLength(TOTAL_CARDS - ids.length * 12)
+    expect(g1.pile).toHaveLength(TOTAL_CARDS - ids.length * 16)
     assertConservation(g1)
 
     // Random first player varies across seeds
@@ -716,8 +716,8 @@ describe('timer helpers: skip and autoDraw', () => {
     expect(skipped.active).toBe('p2')
     expect(skipped.turn).toBe(5)
     expect(skipped.startedAt).toBe(2000)
-    expect(skipped.hands['p1']).toEqual(g.hands['p1'])
-    expect(skipped.pile).toEqual(g.pile)
+    expect(skipped.hands['p1']).toEqual([...g.hands['p1'], g.pile[0]])
+    expect(skipped.pile).toEqual(g.pile.slice(1))
     assertConservation(skipped)
   })
 
@@ -918,14 +918,12 @@ describe('property-based invariants (fast-check)', () => {
             const snapshotBefore = structuredClone(game)
             const actor = game.active
 
+            let next: Game
             try {
-              let next: Game
               if (step.kind === 'skip') {
                 next = skip(game, now)
-                expect(validBoard(next.board)).toBe(true)
               } else if (step.kind === 'autoDraw') {
                 next = autoDraw(game, now)
-                expect(validBoard(next.board)).toBe(true)
               } else if (step.kind === 'remove') {
                 const target = game.order[step.playerIdx % game.order.length]!
                 next = removePlayer(game, target, step.seed, now)
@@ -975,32 +973,27 @@ describe('property-based invariants (fast-check)', () => {
                   }
                 }
                 next = apply(game, actor, action, now)
-                if (
-                  action.type === 'draw' ||
-                  action.type === 'meld' ||
-                  action.type === 'play' ||
-                  action.type === 'reset'
-                ) {
-                  expect(validBoard(next.board)).toBe(true)
-                }
               }
-
-              // Original state was never mutated
-              expect(game).toEqual(snapshotBefore)
-              // Conservation always holds
-              assertConservation(next)
-              // Undo never exceeds cap
-              expect(next.undo.length).toBeLessThanOrEqual(UNDO_LIMIT)
-              // Ended game always has a valid board
-              if (next.active === null) {
-                expect(validBoard(next.board)).toBe(true)
-              }
-              game = next
             } catch (err) {
+              if (['skip', 'autoDraw', 'remove'].includes(step.kind)) throw err
               expect(err).toBeInstanceOf(Error)
-              // Even on error, original state is never mutated
               expect(game).toEqual(snapshotBefore)
+              continue
             }
+            if (next.turn !== game.turn || step.kind === 'reset') {
+              expect(validBoard(next.board)).toBe(true)
+            }
+            // Original state was never mutated
+            expect(game).toEqual(snapshotBefore)
+            // Conservation always holds
+            assertConservation(next)
+            // Undo never exceeds cap
+            expect(next.undo.length).toBeLessThanOrEqual(UNDO_LIMIT)
+            // Ended game always has a valid board
+            if (next.active === null) {
+              expect(validBoard(next.board)).toBe(true)
+            }
+            game = next
           }
         },
       ),

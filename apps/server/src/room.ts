@@ -2,7 +2,6 @@ import { createHash, randomBytes, randomFillSync, randomUUID } from 'node:crypto
 import {
   startGame,
   apply,
-  skip,
   autoDraw,
   removePlayer,
   endGame,
@@ -11,6 +10,10 @@ import {
 } from '@thodjod/game-engine'
 import {
   avatars,
+  DEFAULT_HAND_SIZE,
+  maxHandSize,
+  MIN_HAND_SIZE,
+  validHandSize,
   playerColors,
   type Avatar,
   type PlayerColor,
@@ -40,6 +43,7 @@ export type Room = {
   version: number
   host: string
   locked: boolean
+  handSize: number
   players: Seat[]
   timer: Timer
   game: Game | null
@@ -58,6 +62,7 @@ export function newRoom(code: string, now: number): Room {
     version: 0,
     host: '',
     locked: false,
+    handSize: DEFAULT_HAND_SIZE,
     players: [],
     timer: { seconds: 60, mode: 'off' },
     game: null,
@@ -145,6 +150,19 @@ function updateGame(
   if (!g.active || previous?.turn !== g.turn) setTimer(r, now)
   if (!g.active) log(r, now, 'Game over')
 }
+function forceDraw(r: Room, g: Game, now: number, skipped: boolean) {
+  const name = r.players.find((s) => s.id === g.active)!.name
+  const entry = g.pile.length
+    ? name + (skipped ? ' was skipped and drew a card' : ' drew automatically')
+    : 'The draw pile is empty'
+  updateGame(r, autoDraw(g, now), now, entry, true)
+}
+function checkDeal(r: Room, size: number) {
+  requireRule(
+    validHandSize(size, r.players.length),
+    `Choose ${MIN_HAND_SIZE}–${maxHandSize(r.players.length)} cards per player to leave a draw pile.`,
+  )
+}
 export function execute(r: Room, actor: string, c: Command, now: number) {
   const p = r.players.find((p) => p.id === actor)
   requireRule(p && p.offline === null, 'Seat unavailable.')
@@ -174,15 +192,23 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       log(r, now, p.name + ' left')
       if (r.host === actor) transfer(r, now)
       break
+    case 'handSize':
+      host()
+      requireRule(!g, 'Hand size can only change in the lobby.')
+      checkDeal(r, a.handSize)
+      r.handSize = a.handSize
+      break
     case 'start':
       host()
       requireRule(!g && r.players.length >= 2, 'Need at least two players in the lobby.')
+      checkDeal(r, r.handSize)
       updateGame(
         r,
         startGame(
           r.players.map((s) => s.id),
           seed(),
           now,
+          r.handSize,
         ),
         now,
         'Game started',
@@ -228,8 +254,7 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       requireRule(g?.active, 'There is no active turn to skip.')
       requireRule(r.timer.mode === 'grace', 'Skipping is only available in grace mode.')
       requireRule(r.deadline !== null && r.deadline <= now, 'The turn timer has not expired yet.')
-      const activeSeat = r.players.find((s) => s.id === g.active)!
-      updateGame(r, skip(g, now), now, activeSeat.name + ' was skipped')
+      forceDraw(r, g, now, true)
       break
     }
     case 'end':
@@ -255,7 +280,9 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
           : a.type === 'meld'
             ? playedEntry(p.name, a.cards, next.board)
             : a.type === 'draw'
-              ? p.name + ' drew a card'
+              ? g.pile.length
+                ? p.name + ' drew a card'
+                : 'The draw pile is empty'
               : undefined
       updateGame(r, next, now, entry)
     }
@@ -284,14 +311,7 @@ export function tick(r: Room, now: number) {
   if (d.hostDue) transfer(r, now)
   const g = r.game
   if (g?.active && (d.skipDue || d.drawDue)) {
-    const name = r.players.find((s) => s.id === g.active)!.name
-    updateGame(
-      r,
-      d.skipDue ? skip(g, now) : autoDraw(g, now),
-      now,
-      name + (d.skipDue ? ' was skipped' : ' drew automatically'),
-      d.drawDue,
-    )
+    forceDraw(r, g, now, d.skipDue)
   }
   return d.hostDue || d.skipDue || d.drawDue
 }
@@ -304,6 +324,7 @@ export function view(r: Room, me: string, now: number): RoomView {
     now,
     host: r.host,
     locked: r.locked,
+    handSize: r.handSize,
     timer: r.timer,
     history: r.history,
     players: r.players.map(({ id, name, color, avatar, offline }) => ({

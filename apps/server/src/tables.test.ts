@@ -119,6 +119,56 @@ describe('seat appearance', () => {
   })
 })
 
+describe('starting hands', () => {
+  it('validates the setting at the wire and again at deal time after later joins', async () => {
+    const { tables, host, other, start, send, saved, open, resume } = await setup()
+    const size = (handSize: number) => ({ type: 'handSize', handSize }) as const
+    expect(host.room.handSize).toBe(16)
+    expect(commandSchema.safeParse(cmd(host, size(3))).success).toBe(true)
+    for (const n of [2, 3.1, 31, NaN]) {
+      expect(commandSchema.safeParse(cmd(host, size(n))).success).toBe(false)
+      await expect(send(host, size(n))).rejects.toThrow(/cards/)
+    }
+    await expect(send(other, size(30))).rejects.toThrow(/host/)
+    await send(host, size(30))
+    for (const name of ['A', 'B', 'C', 'D']) {
+      await tables.enter(client().peer, { type: 'join', name, code: host.room.code })
+    }
+    expect(other.room.handSize).toBe(30)
+    expect(saved().players).toHaveLength(6)
+    await expect(start()).rejects.toThrow(/25/)
+    await expect(send(host, size(26))).rejects.toThrow(/25/)
+    expect(saved().game).toBeNull()
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    expect(host.room.handSize).toBe(30)
+    await next.command(host.peer, cmd(host, size(25)))
+    await next.command(host.peer, cmd(host, { type: 'start' }))
+    expect(host.room.game!.pileCount).toBe(6)
+    expect(host.room.players.map((p) => p.count)).toEqual(Array(6).fill(25))
+    await expect(next.command(host.peer, cmd(host, size(3)))).rejects.toThrow(/lobby/)
+    assertConservation(saved().game!)
+  })
+  it.each([true, false])(
+    'restores pre-setting rooms without redealing (started %s)',
+    async (started) => {
+      const { host, send, start, saved, open, resume } = await setup()
+      if (started) {
+        await send(host, { type: 'handSize', handSize: 12 })
+        await start()
+      }
+      const before = saved().game
+      Reflect.deleteProperty(saved(), 'handSize')
+      const next = open()
+      await next.restore()
+      await resume(host, next)
+      expect(host.room.handSize).toBe(started ? 12 : 16)
+      expect(saved().game).toEqual(before)
+    },
+  )
+})
+
 describe('authoritative room commands', () => {
   it('authenticates seats and publishes only public metadata and the recipient hand', async () => {
     const { tables, host, other, start, send, active, resume, saved } = await setup()
@@ -137,14 +187,14 @@ describe('authoritative room commands', () => {
     const who = active(),
       viewer = who === host ? other : host
     await send(who, { type: 'draw' })
-    expect(who.room.game!.hand).toHaveLength(13)
+    expect(who.room.game!.hand).toHaveLength(17)
     await tables.disconnect(viewer.peer)
     await resume(viewer)
     const wire = JSON.stringify(viewer.room)
     expect(wire).not.toMatch(/"hands"|"pile"|"digest"|"undo"|"turnStart"|"recent"/)
     expect(wire).not.toContain(saved().players[0].digest)
-    expect(viewer.room.game!.hand).toHaveLength(12)
-    expect(viewer.room.players.find((p) => p.id === who.room.me)!.count).toBe(13)
+    expect(viewer.room.game!.hand).toHaveLength(16)
+    expect(viewer.room.players.find((p) => p.id === who.room.me)!.count).toBe(17)
     expect(viewer.room.history.at(-1)!.text).toMatch(/^(Alex|Maya) drew a card$/)
     expect(viewer.room.history.at(-1)!.cards).toBeUndefined()
     expect(viewer.room.history.at(-1)!.groups).toBeUndefined()
@@ -166,7 +216,7 @@ describe('authoritative room commands', () => {
       /already/,
     )
     await expect(tables.command(who.peer, { ...draw, id: randomUUID() })).rejects.toThrow(/changed/)
-    expect(saved().game!.pile).toHaveLength(130)
+    expect(saved().game!.pile).toHaveLength(122)
   })
   it.each(['grace', 'auto'] as const)(
     'enforces %s at the deadline before processing a pending draw',
@@ -180,12 +230,12 @@ describe('authoritative room commands', () => {
       if (mode === 'auto') {
         await expect(tables.command(c.peer, action)).rejects.toThrow(/changed/)
         await tables.sweep()
-        expect(host.room.game!.pileCount).toBe(131)
+        expect(host.room.game!.pileCount).toBe(123)
       } else {
         await tables.sweep()
-        expect(host.room.game!.pileCount).toBe(132)
+        expect(host.room.game!.pileCount).toBe(124)
         await tables.command(c.peer, action)
-        expect(host.room.game!.pileCount).toBe(131)
+        expect(host.room.game!.pileCount).toBe(123)
       }
     },
   )
@@ -240,7 +290,7 @@ describe('authoritative room commands', () => {
     expect(lastLog.groups).toBeUndefined()
     assertConservation(saved().game!)
   })
-  it('allows host-only skip on active Grace after deadline only, rolling back without drawing', async () => {
+  it('allows host-only skip on active Grace after deadline only, rolling back and drawing once', async () => {
     const { open, host, other, send, start, elapse, resume, data, saved } = await setup()
     // Invalid in lobby
     await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
@@ -277,7 +327,7 @@ describe('authoritative room commands', () => {
     await sendOn(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
     const skippedPlayer = activeOn()
     const nextPlayer = skippedPlayer === host ? other : host
-    const handBefore = skippedPlayer.room.game!.hand.length
+    const handBefore = skippedPlayer.room.game!.hand
     const pileBefore = host.room.game!.pileCount
 
     // Active player makes uncommitted board edits
@@ -297,11 +347,14 @@ describe('authoritative room commands', () => {
 
     await sendOn(host, { type: 'skip' })
     expect(host.room.game!.active).toBe(nextPlayer.room.me)
-    expect(skippedPlayer.room.game!.hand).toHaveLength(handBefore)
-    expect(host.room.game!.pileCount).toBe(pileBefore)
+    expect(skippedPlayer.room.game!.hand).toEqual([...handBefore, g.pile[0]])
+    expect(host.room.game!.pileCount).toBe(pileBefore - 1)
+    expect(saved().draws?.[skippedPlayer.room.me]).toEqual([
+      { turn: g.turn, hand: handBefore, board: g.turnStart, auto: true },
+    ])
     expect(host.room.game!.board).toEqual([{ x: 100, y: 80, cards: [0, 1, 2, 3] }])
     expect(host.room.game!.dirty).toBe(false)
-    expect(host.room.history.at(-1)!.text).toMatch(/was skipped$/)
+    expect(host.room.history.at(-1)!.text).toMatch(/was skipped and drew a card$/)
     assertConservation(saved().game!)
 
     // Fresh deadline on next turn: immediate skip is rejected
@@ -316,12 +369,42 @@ describe('authoritative room commands', () => {
     elapse(10000)
     await expect(server2.command(host.peer, cmd(host, { type: 'skip' }))).rejects.toThrow(/active/)
   })
-  it('serializes concurrent Grace skip against active turn play/draw and duplicate skip', async () => {
+  it('preserves an overtime winning play ahead of a stale Grace skip', async () => {
+    const { open, host, other, send, start, saved, elapse, resume } = await setup()
+    await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
+    await start()
+    const g = saved().game!
+    const actor = other.room.me
+    g.active = actor
+    g.board = [{ x: 50, y: 80, cards: [0, 1, 2] }]
+    g.turnStart = structuredClone(g.board)
+    g.hands = { [actor]: [3], [host.room.me]: [4, 5] }
+    g.pile = Array.from({ length: 150 }, (_, i) => i + 6)
+    const next = open()
+    await next.restore()
+    await resume(host, next)
+    await resume(other, next)
+    elapse(5100)
+    const results = await Promise.allSettled([
+      next.command(other.peer, cmd(other, { type: 'play', card: 3, to: 0, index: 3 })),
+      next.command(host.peer, cmd(host, { type: 'skip' })),
+    ])
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    const ended = saved().game!
+    expect(ended.active).toBeNull()
+    expect(ended.placements[0]).toEqual({ id: actor, rank: 1 })
+    expect(ended.board[0].cards).toEqual([0, 1, 2, 3])
+    expect(ended.pile).toEqual(g.pile)
+    expect(saved().draws).toEqual({})
+    assertConservation(ended)
+  })
+  it('serializes concurrent Grace skip against active turn draw and duplicate skip', async () => {
     const { tables, host, other, send, start, active, elapse, saved } = await setup()
     await send(host, { type: 'timer', timer: { mode: 'grace', seconds: 5 } })
     await start()
     if (active() !== other) await send(host, { type: 'draw' })
     const turnBefore = host.room.game!.turn
+    const before = saved().game!
     elapse(5000)
 
     const hostSkip = cmd(host, { type: 'skip' })
@@ -331,8 +414,12 @@ describe('authoritative room commands', () => {
       tables.command(other.peer, otherDraw),
       tables.command(host.peer, { ...hostSkip, id: randomUUID() }),
     ])
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
-    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(2)
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected', 'rejected'])
+    expect(saved().game!.pile).toEqual(before.pile.slice(1))
+    expect(other.room.game!.hand).toEqual([...before.hands[other.room.me], before.pile[0]])
+    expect(saved().draws?.[other.room.me]).toEqual([
+      { turn: turnBefore, auto: true, hand: before.hands[other.room.me], board: [] },
+    ])
     expect(host.room.game!.turn).toBe(turnBefore + 1)
     assertConservation(saved().game!)
   })
@@ -356,7 +443,7 @@ describe('authoritative room commands', () => {
 
     await next.command(host.peer, cmd(host, { type: 'skip' }))
     expect(host.room.game!.active).not.toBe(stalled.room.me)
-    expect(host.room.game!.pileCount).toBe(pileBefore)
+    expect(host.room.game!.pileCount).toBe(pileBefore - 1)
     expect(host.room.game!.deadline).toBe(expectedDeadline + 500 + 5000)
     assertConservation(saved().game!)
   })
@@ -385,13 +472,13 @@ describe('authoritative room commands', () => {
 
       await next.command(host.peer, cmd(host, { type: 'skip' }))
       expect(host.room.game!.active).not.toBe(stalled.room.me)
-      expect(host.room.game!.pileCount).toBe(pileBefore)
+      expect(host.room.game!.pileCount).toBe(pileBefore - 1)
     },
   )
   it.each(['grace', 'auto'] as const)(
     'keeps disconnected-seat 60s skip policy separate from %s turn timing',
     async (mode) => {
-      const { tables, host, other, send, start, active, elapse, saved } = await setup()
+      const { tables, host, other, send, start, active, elapse, saved, resume } = await setup()
       await send(host, { type: 'timer', timer: { mode, seconds: 5 } })
       await start()
       if (active() !== other) await send(host, { type: 'draw' })
@@ -411,15 +498,38 @@ describe('authoritative room commands', () => {
       await tables.sweep()
       expect(host.room.game!.active).toBe(other.room.me)
 
-      // At 60s disconnect threshold: skipped without drawing
+      // A simultaneous reconnect must see the forced draw exactly once.
+      const before = saved().game!
       elapse(1)
-      await tables.sweep()
+      await Promise.all([tables.sweep(), resume(other)])
       expect(host.room.game!.active).toBe(host.room.me)
-      expect(host.room.game!.pileCount).toBe(pileBefore)
-      expect(saved().draws?.[other.room.me]).toBeUndefined()
+      expect(host.room.game!.pileCount).toBe(pileBefore - 1)
+      expect(other.room.game!.hand).toEqual([...before.hands[other.room.me], before.pile[0]])
+      expect(saved().draws?.[other.room.me]).toEqual([
+        { turn: turnBefore, auto: true, hand: before.hands[other.room.me], board: [] },
+      ])
       assertConservation(saved().game!)
     },
   )
+  it('restores an overdue disconnect exactly once across repeated restarts', async () => {
+    const { tables, open, host, other, start, send, active, saved, elapse, resume } = await setup()
+    await start()
+    if (active() !== other) await send(host, { type: 'draw' })
+    await tables.disconnect(other.peer)
+    const before = saved().game!
+    elapse(60_000)
+    await open().restore()
+    const next = open()
+    await next.restore()
+    await resume(other, next)
+    await resume(host, next)
+    await next.sweep()
+    expect(other.room.game!.hand).toEqual([...before.hands[other.room.me], before.pile[0]])
+    expect(saved().game!.pile).toEqual(before.pile.slice(1))
+    expect(saved().game!.turn).toBe(before.turn + 1)
+    expect(saved().draws?.[other.room.me]).toHaveLength(1)
+    assertConservation(saved().game!)
+  })
   it('persists exact seat, hand and deadlines and auto draws once on late restart', async () => {
     const { open, host, send, start, elapse, resume, active, saved } = await setup()
     await send(host, { type: 'timer', timer: { mode: 'auto', seconds: 5 } })
@@ -431,11 +541,11 @@ describe('authoritative room commands', () => {
     await next.restore()
     await resume(c, next)
     expect(c.room.game!.hand).toEqual(expect.arrayContaining(hand))
-    expect(c.room.game!.hand).toHaveLength(13)
-    expect(saved().game!.pile).toHaveLength(131)
+    expect(c.room.game!.hand).toHaveLength(17)
+    expect(saved().game!.pile).toHaveLength(123)
     expect(c.room.game!.deadline).toBe(11500)
   })
-  it('uses disconnected grace then skips without drawing, transfers host and expires offline rooms', async () => {
+  it('uses disconnected grace then draws once, transfers host and expires offline rooms', async () => {
     const { tables, host, other, start, send, active, elapse, data, resume } = await setup()
     await start()
     if (active() !== host) await send(other, { type: 'draw' })
@@ -448,9 +558,9 @@ describe('authoritative room commands', () => {
     await tables.sweep()
     expect(other.room.host).toBe(other.room.me)
     expect(other.room.game!.active).toBe(other.room.me)
-    expect(other.room.game!.pileCount).toBe(previous)
+    expect(other.room.game!.pileCount).toBe(previous - 1)
     await resume(host)
-    expect(host.room.game!.hand).toHaveLength(12)
+    expect(host.room.game!.hand).toHaveLength(17)
     await tables.disconnect(host.peer)
     await tables.disconnect(other.peer)
     elapse(86400001)
@@ -465,7 +575,7 @@ describe('authoritative room commands', () => {
     await tables.disconnect(other.peer)
     await send(host, remove)
     expect(host.room.game!.active).toBeNull()
-    expect(host.room.game!.pileCount).toBe(144)
+    expect(host.room.game!.pileCount).toBe(140)
     assertConservation(saved().game!)
   })
   it('requires a finisher for early end and keeps final rankings', () => {

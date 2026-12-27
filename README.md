@@ -6,7 +6,7 @@
 
 **Split the stacks. Make them whole.**
 
-2–8 players · 3 decks · 12 cards each
+2–8 players · 3 decks · 16 cards each by default
 
 **[Play ThodJod on Google Cloud](https://thodjod.duckdns.org/)**
 
@@ -20,11 +20,11 @@
 
 ## How to play
 
-Choose **Create room** and share the five-character code. Friends can enter it under **Join room**. To play both seats on one device, use a private window or a second browser profile.
+Choose **Create room** and share the five-character code or use **Copy link**. A link like `?room=ABCDE` opens **Join room** with the code filled in. It contains only the room code. A matching saved seat reconnects automatically, and opening another invite keeps your previous seat available by its code or link. To play both seats on one device, use a private window or a second browser profile.
 
 ![Two players in the lobby with the room code, critter picker, seat colors and Start game button](docs/assets/lobby.png)
 
-Pick a critter and color. Once two players are seated, the host can lock the room and press **Start game**. Each player gets 12 private cards. A random player goes first.
+Pick a critter and color. The host can set **Cards per player** in the lobby (3–30, default 16). At least one of the 156 cards must remain in the draw pile. If more players join, the host may need to lower the setting before starting. Once two players are seated, the host can lock the room and press **Start game**. A random player goes first.
 
 A **set** has three or four cards of one rank in different suits. A **run** has at least three consecutive cards of one suit. Aces can go low or high, but K–A–2 cannot wrap around.
 
@@ -45,9 +45,9 @@ A **set** has three or four cards of one rank in different suits. A **run** has 
 <summary>Finishing order, timers and reconnecting</summary>
 
 - **Placements** — Empty hands place immediately. The last player places automatically. If the pile runs out or the host ends play after a finisher, remaining players rank by fewest cards. Ties share a place (1, 2, 2, 4).
-- **Timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips without drawing. **Grace off** resets the draft, draws one and passes at zero.
+- **Timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips, resetting the draft and drawing one for that player. **Grace off** resets the draft, draws one and passes at zero.
 - **Rejoin** — Refresh in the same browser profile at the same address. After **Leave room**, rejoin with the original code. Clearing site data loses your seat.
-- **Offline** — With others online, a disconnected player’s turn resets and passes after 60 seconds. Hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
+- **Offline** — With others online, a disconnected player’s turn resets, draws one and passes after 60 seconds. Hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
 
 </details>
 
@@ -71,7 +71,7 @@ The server saves each accepted change, including draft edits, to PostgreSQL befo
 
 A token in your browser lets you reclaim your seat after a refresh. After a restart, the server reloads saved rooms and checks their deadlines.
 
-The server keeps time for everyone. At zero, it rolls back the draft and draws a card unless grace is enabled. With grace, the host can skip the turn instead.
+The server keeps time for everyone. At zero, it rolls back the draft and draws a card unless grace is enabled. With grace, the host can trigger that same reset and draw in overtime.
 
 ### How Miss Review finds plays
 

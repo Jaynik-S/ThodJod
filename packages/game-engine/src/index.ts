@@ -1,9 +1,8 @@
-import type { GameAction, Group } from '@thodjod/shared'
+import { DEFAULT_HAND_SIZE, validHandSize, type GameAction, type Group } from '@thodjod/shared'
 import { isMeld, sortMeld, validBoard } from './meld.js'
 import { findOpenSpace } from './placement.js'
 import { createRng, shuffle, type Entropy } from './rng.js'
 import {
-  HAND_SIZE,
   MAX_PLAYERS,
   MAX_X,
   MAX_Y,
@@ -135,28 +134,13 @@ function finishDraw(game: Game, actor: string, committedBoard: Group[], now: num
 
   const nextHands = cloneHands(game.hands)
 
-  if (game.pile.length === 0) {
-    return {
-      board: committedBoard,
-      hands: nextHands,
-      pile: [],
-      active: null,
-      turn: game.turn + 1,
-      startedAt: now,
-      placements: rankRemaining(game.placements, game.order, nextHands),
-      undo: [],
-      order: [],
-      turnStart: cloneBoard(committedBoard),
-    }
-  }
-
-  const drawn = game.pile[0]!
+  const drawn = game.pile[0]
   const nextPile = game.pile.slice(1)
   const actorHand = nextHands[actor]
   if (!actorHand) {
     throw new Error('Active player hand not found')
   }
-  actorHand.push(drawn)
+  if (drawn !== undefined) actorHand.push(drawn)
 
   if (nextPile.length === 0) {
     return {
@@ -188,10 +172,16 @@ function finishDraw(game: Game, actor: string, committedBoard: Group[], now: num
   }
 }
 
-export function startGame(ids: string[], seed: Entropy, now: number): Game {
+export function startGame(
+  ids: string[],
+  seed: Entropy,
+  now: number,
+  handSize = DEFAULT_HAND_SIZE,
+): Game {
   if (ids.length < MIN_PLAYERS || ids.length > MAX_PLAYERS) {
     throw new Error('Game requires between 2 and 8 players')
   }
+  if (!validHandSize(handSize, ids.length)) throw new Error('Invalid starting hand size')
   assertFiniteNumber(now, 'Invalid timestamp')
 
   const seenIds = new Set<string>()
@@ -211,8 +201,8 @@ export function startGame(ids: string[], seed: Entropy, now: number): Game {
   const hands: Record<string, number[]> = {}
   let cursor = 0
   for (let i = 0; i < ids.length; i++) {
-    hands[ids[i]!] = deck.slice(cursor, cursor + HAND_SIZE)
-    cursor += HAND_SIZE
+    hands[ids[i]!] = deck.slice(cursor, cursor + handSize)
+    cursor += handSize
   }
 
   return {
@@ -550,31 +540,7 @@ export function apply(game: Game, actor: string, action: GameAction, now: number
   }
 }
 
-export function skip(game: Game, now: number): Game {
-  const active = assertActiveGame(game)
-  assertFiniteNumber(now, 'Invalid timestamp')
-
-  const idx = game.order.indexOf(active)
-  if (idx === -1) {
-    throw new Error('Active player is not in rotation')
-  }
-
-  const rolledBack = cloneBoard(game.turnStart)
-  const nextActive = game.order[(idx + 1) % game.order.length]!
-
-  return {
-    board: rolledBack,
-    hands: cloneHands(game.hands),
-    pile: game.pile.slice(),
-    active: nextActive,
-    turn: game.turn + 1,
-    startedAt: now,
-    placements: clonePlacements(game.placements),
-    undo: [],
-    order: game.order.slice(),
-    turnStart: cloneBoard(rolledBack),
-  }
-}
+export { autoDraw as skip }
 
 export function autoDraw(game: Game, now: number): Game {
   const active = assertActiveGame(game)

@@ -15,6 +15,7 @@ import styles from './EntryView.module.css'
 type EntryMode = 'create' | 'join'
 
 type EntryViewProps = {
+  invite: string | null
   enter: (request: Entry) => void
   pending: boolean
   connected: boolean
@@ -24,6 +25,7 @@ type EntryViewProps = {
 }
 
 export function EntryView({
+  invite,
   enter,
   pending,
   connected,
@@ -31,13 +33,14 @@ export function EntryView({
   dismiss,
   onOpenRules,
 }: EntryViewProps) {
-  const [mode, setMode] = useState<EntryMode>('create')
+  const [mode, setMode] = useState<EntryMode>(invite === null ? 'create' : 'join')
   const [name, setName] = useState('')
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(invite ?? '')
   const [nameError, setNameError] = useState<string | null>(null)
-  const [codeError, setCodeError] = useState<string | null>(null)
+  const [codeError, setCodeError] = useState(invite === '' ? validateCode('') : null)
 
   const switchMode = (next: EntryMode) => {
+    if (next === 'create' && invite !== null) history.replaceState(null, '', location.pathname)
     setMode(next)
     setNameError(null)
     setCodeError(null)
@@ -90,7 +93,7 @@ export function EntryView({
               <span>·</span>
               <span>3 decks</span>
               <span>·</span>
-              <span>12 cards each</span>
+              <span>16 cards by default</span>
             </div>
           </section>
 

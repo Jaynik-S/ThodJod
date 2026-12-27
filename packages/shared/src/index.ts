@@ -1,5 +1,14 @@
 import { z } from 'zod'
 
+export const TOTAL_CARDS = 156
+export const DEFAULT_HAND_SIZE = 16
+export const MIN_HAND_SIZE = 3
+const MAX_HAND_SIZE = 30
+export const maxHandSize = (players: number) =>
+  Math.min(MAX_HAND_SIZE, Math.floor((TOTAL_CARDS - 1) / Math.max(1, players)))
+export const validHandSize = (size: number, players: number) =>
+  Number.isInteger(size) && size >= MIN_HAND_SIZE && size <= maxHandSize(players)
+
 export const rank = (id: number) => (id % 13) + 1
 export const suit = (id: number) => Math.floor(id / 13) % 4
 export type Group = { x: number; y: number; cards: number[] }
@@ -83,6 +92,10 @@ const actionSchema = z.discriminatedUnion('type', [
     })
     .refine((a) => a.avatar !== undefined || a.color !== undefined),
   z.strictObject({ type: z.literal('start') }),
+  z.strictObject({
+    type: z.literal('handSize'),
+    handSize: z.int().min(MIN_HAND_SIZE).max(MAX_HAND_SIZE),
+  }),
   z.strictObject({ type: z.literal('lock'), locked: z.boolean() }),
   z.strictObject({ type: z.literal('kick'), id }),
   z.strictObject({ type: z.literal('transfer'), id }),
@@ -106,6 +119,7 @@ export type RoomView = {
   me: string
   host: string
   locked: boolean
+  handSize: number
   timer: Timer
   players: {
     id: string

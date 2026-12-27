@@ -89,6 +89,12 @@ function fixture(code: string, crowded = false) {
   r.version = 1
   return { r, seats }
 }
+const lobby = newRoom('DEALS', Date.now())
+const lobbyHost = join(lobby, 'Host', Date.now())
+for (const name of ['A', 'B', 'C', 'D']) join(lobby, name, Date.now())
+lobby.handSize = 30
+lobby.version = 1
+
 function fullTable() {
   const now = Date.now()
   const r = newRoom('EIGHT', now)
@@ -153,6 +159,7 @@ test.beforeAll(async () => {
   await pool.query('CREATE SCHEMA ' + schema)
   await db.migrate()
   await db.save(eight.r)
+  await db.save(lobby)
   await db.save(split.r)
   await db.save(crowd.r)
   await db.save(finish.r)
@@ -185,11 +192,108 @@ test('a full table keeps compact critters and the active player badge', async ({
   await guest.close()
 })
 
+test('a sixth join keeps the oversized deal visible until the host lowers it', async ({
+  page,
+  browser,
+}) => {
+  await page.addInitScript(
+    (token) =>
+      localStorage.setItem(
+        'thodjod.seat',
+        JSON.stringify({ type: 'resume', code: 'DEALS', token }),
+      ),
+    lobbyHost.token,
+  )
+  await page.goto(origin)
+  const start = page.getByRole('button', { name: 'Start game' })
+  await expect(start).toBeEnabled()
+  const guest = await browser.newPage()
+  await guest.goto(origin)
+  await guest.getByRole('tab', { name: 'Join room' }).click()
+  await guest.locator('#entry-name').fill('Six')
+  await guest.locator('#entry-code').fill('DEALS')
+  await guest.getByRole('button', { name: 'Join room' }).click()
+  for (const p of [page, guest]) await expect(p.getByRole('alert')).toContainText('25 or fewer')
+  const size = page.getByLabel('Cards per player')
+  await expect(size).toHaveValue('30')
+  await expect(start).toBeDisabled()
+  await size.selectOption('25')
+  await expect(start).toBeEnabled()
+  await start.click()
+  await expect(guest.locator('[data-card]')).toHaveCount(25)
+  expect((await saved('DEALS')).game!.pile).toHaveLength(6)
+  await guest.close()
+})
+
+test('invites respect saved seats, history, invalid codes and locked tables', async ({
+  page,
+  browser,
+}) => {
+  const create = async (p: Page, name: string) => {
+    await p.goto(origin)
+    await p.locator('#entry-name').fill(name)
+    await p.getByRole('button', { name: 'Create room' }).click()
+    await expect(p).toHaveURL(/\/\?room=[A-Z0-9]{5}$/)
+    return p.url()
+  }
+  const first = await create(page, 'Alex')
+  await page.goBack()
+  await expect(page).toHaveURL(origin + '/')
+  await expect(page.getByRole('tab', { name: 'Create room' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await page.goForward()
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible()
+  await page.goto(origin + '/?room=BAD-CODE')
+  await expect(page.locator('#entry-code')).toHaveValue('')
+  await expect(page.getByText('Room code must be 5 letters or numbers.')).toBeVisible()
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'thodjod.seat.00000',
+      JSON.stringify({ type: 'resume', code: '00000', token: 'a'.repeat(64) }),
+    ),
+  )
+  await page.goto(origin + '/?room=00000')
+  await expect(page.locator('#entry-code')).toHaveValue('00000')
+  await expect(page.getByRole('alert')).toContainText('Room not found')
+  expect(await page.evaluate(() => localStorage.getItem('thodjod.seat.00000'))).toBeNull()
+  await page.locator('#entry-name').fill('Alex')
+  await page.getByRole('button', { name: 'Join room' }).click()
+  await expect(page.getByRole('alert')).toContainText('Room not found')
+
+  const host = await browser.newPage()
+  const second = await create(host, 'Maya')
+  await host.getByRole('button', { name: 'Lock room' }).click()
+  await expect(host.getByRole('button', { name: 'Unlock room' })).toBeVisible()
+  await page.goto(second.toLowerCase())
+  await expect(page.locator('#entry-code')).toHaveValue(second.slice(-5))
+  await page.locator('#entry-name').fill('Alex')
+  const join = page.getByRole('button', { name: 'Join room' })
+  await join.click()
+  await expect(page.getByRole('alert')).toContainText('closed')
+  await host.getByRole('button', { name: 'Unlock room' }).click()
+  await expect(host.getByRole('button', { name: 'Lock room' })).toBeVisible()
+  await join.click()
+  await expect(page).toHaveURL(second)
+  await expect(page.getByRole('button', { name: 'Table menu' })).toBeVisible()
+  await page.goto(first)
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeDisabled()
+  await page.goto(second)
+  await expect(page.getByRole('button', { name: 'Table menu' })).toBeVisible()
+  await page.getByRole('button', { name: 'Leave room' }).click()
+  await expect(page).toHaveURL(origin + '/')
+  await page.goto(first)
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeDisabled()
+  await host.close()
+})
+
 test('two browsers create, join, draw privately, reload and switch turns', async ({
   page,
   browser,
 }) => {
-  const b = await browser.newPage()
+  const guestContext = await browser.newContext()
+  const b = await guestContext.newPage()
   await page.goto(origin)
   await expect(
     page.getByRole('heading', { name: 'Split the stacks. Make them whole.' }),
@@ -204,12 +308,32 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   const start = page.getByRole('button', { name: /Start game/i })
   await expect(start).toBeDisabled()
   const code = await page.evaluate(() => JSON.parse(localStorage.getItem('thodjod.seat')!).code)
-  await b.goto(origin)
-  await b.getByRole('tab', { name: 'Join room' }).click()
+  const link = origin + '/?room=' + code
+  await expect(page).toHaveURL(link)
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value: string) => {
+          document.body.dataset.copied = value
+        },
+      },
+    }),
+  )
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-copied', link)
+  await b.goto(link)
+  await expect(b.getByRole('tab', { name: 'Join room' })).toHaveAttribute('aria-selected', 'true')
+  await expect(b.locator('#entry-code')).toHaveValue(code)
   await b.locator('#entry-name').fill('Maya Chen')
-  await b.locator('#entry-code').fill(code)
   await b.getByRole('button', { name: 'Join room' }).click()
   await expect(start).toBeEnabled()
+  const size = page.getByLabel('Cards per player')
+  await expect(size).toHaveValue('16')
+  await expect(b.getByRole('combobox')).toHaveCount(0)
+  await size.selectOption('30')
+  await expect(b.getByText('30', { exact: true })).toBeVisible()
+  await size.selectOption('16')
+  await expect(b.getByText('16', { exact: true })).toBeVisible()
   const critters = page.getByRole('group', { name: 'Critter' })
   await expect(critters.getByRole('button')).toHaveCount(12)
   await expect(page.getByRole('group', { name: 'Seat color' }).getByRole('button')).toHaveCount(8)
@@ -222,10 +346,13 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   await expect(page.getByRole('button', { name: 'Duck', pressed: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('lobby.png') })
   await start.click()
-  for (const p of [page, b]) await expect(p.locator('[data-card]')).toHaveCount(12)
+  for (const p of [page, b]) {
+    await expect(p.locator('[data-card]')).toHaveCount(16)
+    await expect(p).toHaveURL(link)
+  }
   const [a, next] = (await draw(page).isEnabled()) ? [page, b] : [b, page]
   await draw(a).click()
-  await expect(a.locator('[data-card]')).toHaveCount(13)
+  await expect(a.locator('[data-card]')).toHaveCount(17)
   await expect(draw(next)).toBeEnabled()
   const ids = async (p: Page) =>
     p
@@ -234,18 +361,25 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   const before = await ids(a)
   expect((await ids(next)).filter((id) => before.includes(id))).toEqual([])
   await a.reload()
-  await expect(a.locator('[data-card]')).toHaveCount(13)
+  await expect(a.locator('[data-card]')).toHaveCount(17)
   expect(await ids(a)).toEqual(before)
   await draw(next).click()
   await expect(draw(a)).toBeEnabled()
+  const duplicate = await guestContext.newPage()
+  await duplicate.goto(link)
+  await expect(duplicate.locator('[data-card]')).toHaveCount(17)
   await b.getByRole('button', { name: 'Table menu' }).click()
   await b.getByRole('button', { name: 'Leave room' }).click()
+  await expect(b).toHaveURL(origin + '/')
+  await expect(duplicate).toHaveURL(origin + '/')
+  await duplicate.close()
   await b.getByRole('tab', { name: 'Join room' }).click()
   await b.locator('#entry-name').fill('Maya Chen')
   await b.locator('#entry-code').fill(code)
   await b.getByRole('button', { name: 'Join room' }).click()
-  await expect(b.locator('[data-card]')).toHaveCount(13)
-  await b.close()
+  await expect(b.locator('[data-card]')).toHaveCount(17)
+  await expect(b).toHaveURL(link)
+  await guestContext.close()
 })
 test('split, rejoin, reset and recover draft after a process crash, then play the physical duplicate', async ({
   browser,
@@ -418,7 +552,14 @@ test('Grace permits continued editing at zero until the host skips, then resets'
   await expect(skip(host)).toHaveCount(0)
   const game = (await saved('GRACE')).game!
   expect(game.board).toEqual(grace.r.game!.board)
-  expect(game.hands).toEqual(grace.r.game!.hands)
+  const before = grace.r.game!
+  expect(game.hands).toEqual({
+    ...before.hands,
+    [before.active!]: [...before.hands[before.active!], before.pile[0]],
+  })
+  expect(game.pile).toEqual(before.pile.slice(1))
+  await expect(card(active, before.pile[0])).toBeVisible()
+  await expect(card(host, before.pile[0])).toHaveCount(0)
   expect(game.turn).toBe(2)
   await configureTimer(host, 'off')
   await expect(active.getByRole('timer')).toHaveCount(0)

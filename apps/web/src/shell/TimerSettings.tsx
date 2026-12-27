@@ -93,7 +93,7 @@ export function TimerSettings({
                   <span className={styles.toggleLabel}>Grace</span>
                   <span className={styles.toggleHint}>
                     {grace
-                      ? 'At zero, overtime begins until the player acts or the host skips.'
+                      ? 'Play continues at zero. A host skip resets the board, draws one and passes.'
                       : 'At zero, restore the starting board, draw one card, and pass the turn.'}
                   </span>
                 </span>

@@ -74,6 +74,7 @@ function makeRoomView(
     me: 'p1',
     host: 'p1',
     locked: false,
+    handSize: 16,
     timer: { seconds: 60, mode: 'off' },
     players: [
       {

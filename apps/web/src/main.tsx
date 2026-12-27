@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { io, type Socket } from 'socket.io-client'
 import {
-  entrySchema,
   type Action,
   type Entry,
   type RoomView,
@@ -10,40 +9,33 @@ import {
   type ClientEvents,
 } from '@thodjod/shared'
 import { Shell } from './shell/Shell'
+import { inviteCode, releaseSeat, rememberSeat, roomLink, savedSeat, type Seat } from './roomLinks'
 
 const socket: Socket<ServerEvents, ClientEvents> = io({
   autoConnect: false,
   transports: ['websocket'],
 })
-const key = 'thodjod.seat'
 async function review(player: string) {
   if (!socket.connected) throw new Error('Offline')
   return socket.timeout(60000).emitWithAck('review', player)
 }
-const reservation = (code: string) => key + '.' + code
-function savedSeat(storageKey = key) {
-  try {
-    const parsed = entrySchema.safeParse(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
-    if (parsed.success && parsed.data.type === 'resume') return parsed.data
-  } catch {
-    /* Storage unavailable */
-  }
-}
 
 function App() {
+  const [invite, setInvite] = useState(() => inviteCode(location.search))
+  // A second tab can join another room while this one reconnects.
+  const seat = useRef<Seat | undefined>(undefined)
   const [room, setRoom] = useState<RoomView | null>(null)
   const [connected, setConnected] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [clockOffset, setOffset] = useState(0)
-  function clear() {
+  function clear(reserve = false) {
+    if (seat.current) releaseSeat(seat.current, reserve)
+    seat.current = undefined
     setRoom(null)
     setPending(false)
-    try {
-      localStorage.removeItem(key)
-    } catch {
-      /* No durable browser storage */
-    }
+    setInvite(null)
+    history.replaceState(null, '', location.pathname)
   }
   function recover() {
     setError('Connection interrupted. Restoring the table…')
@@ -51,84 +43,104 @@ function App() {
   }
   async function enter(request: Entry) {
     if (!socket.connected) return
-    if (request.type === 'join') request = savedSeat(reservation(request.code)) ?? request
+    const connection = socket.id
+    if (request.type === 'join') request = savedSeat(request.code) ?? request
     setPending(true)
     setError(null)
     try {
       const result = await socket.timeout(10000).emitWithAck('enter', request)
+      if (socket.id !== connection) return
       if (!result.ok) {
         if (request.type === 'resume' && result.expired) {
-          clear()
-          localStorage.removeItem(reservation(request.code))
+          releaseSeat(request)
+          seat.current = undefined
+          setRoom(null)
+          setInvite(request.code)
         }
         setError(result.error)
-      } else if (result.token || request.type === 'resume') {
+      } else if (request.type === 'resume' || (result.code && result.token)) {
+        const current: Seat =
+          request.type === 'resume'
+            ? request
+            : { type: 'resume', code: result.code!, token: result.token! }
+        seat.current = current
+        const url = roomLink(current.code)
+        if (request.type !== 'resume' && inviteCode(location.search) === null) {
+          history.pushState(null, '', url)
+        } else history.replaceState(null, '', url)
         try {
-          localStorage.setItem(
-            key,
-            JSON.stringify(
-              request.type === 'resume'
-                ? request
-                : { type: 'resume', code: result.code, token: result.token },
-            ),
-          )
-          if (result.code) localStorage.removeItem(reservation(result.code))
+          rememberSeat(current)
         } catch {
           setError('Browser storage unavailable. Rejoining after closing may fail.')
         }
       }
     } catch {
-      if (socket.connected) recover()
+      if (socket.id === connection) recover()
     } finally {
-      setPending(false)
+      if (socket.id === connection) setPending(false)
     }
   }
   useEffect(() => {
+    seat.current = savedSeat(invite)
+    let activeGame = false
+    function navigate() {
+      const code = inviteCode(location.search)
+      socket.disconnect()
+      activeGame = false
+      seat.current = code ? savedSeat(code) : undefined
+      setInvite(code)
+      setRoom(null)
+      setError(null)
+      socket.connect()
+    }
+    window.addEventListener('popstate', navigate)
     socket.on('connect', () => {
       setConnected(true)
-      const seat = savedSeat()
-      if (seat) void enter(seat)
+      if (seat.current) void enter(seat.current)
     })
-    socket.on('disconnect', () => setConnected(false))
+    socket.on('disconnect', () => {
+      setConnected(false)
+      setPending(false)
+    })
     socket.on('state', (value) => {
+      activeGame = Boolean(value.game?.active)
       setRoom(value)
       setOffset(value.now - Date.now())
     })
     socket.on('out', (reason) => {
-      clear()
+      // A leave in another tab also releases this connection. Both tabs must
+      // preserve the same reservation while the game is still in progress.
+      clear(activeGame)
       setError(reason)
     })
     socket.connect()
     return () => {
+      window.removeEventListener('popstate', navigate)
       socket.removeAllListeners()
       socket.disconnect()
     }
   }, [])
   async function send(action: Action) {
     if (!room || pending || !socket.connected) return
+    const connection = socket.id
     setPending(true)
     setError(null)
     try {
       const result = await socket
         .timeout(10000)
         .emitWithAck('command', { action, version: room.version, id: crypto.randomUUID() })
+      if (socket.id !== connection) return
       if (!result.ok) setError(result.error)
-      else if (action.type === 'leave') {
-        const seat = savedSeat()
-        if (room.game?.active && seat?.code === room.code) {
-          localStorage.setItem(reservation(room.code), JSON.stringify(seat))
-        }
-        clear()
-      }
+      else if (action.type === 'leave') clear(Boolean(room.game?.active))
     } catch {
-      if (socket.connected) recover()
+      if (socket.id === connection) recover()
     } finally {
-      setPending(false)
+      if (socket.id === connection) setPending(false)
     }
   }
   return (
     <Shell
-      {...{ room, enter, send, review, pending, connected, error, clockOffset }}
+      {...{ room, invite, enter, send, review, pending, connected, error, clockOffset }}
       dismiss={() => setError(null)}
     />
   )
