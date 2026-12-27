@@ -66,6 +66,12 @@ const gameActions = [
     x: z.number().min(0).max(1290),
     y: z.number().min(0).max(30000),
   }),
+  z.strictObject({
+    type: z.literal('moveGroups'),
+    groupIds: z.array(card).min(1).max(156),
+    dx: z.number().min(-1290).max(1290),
+    dy: z.number().min(-30000).max(30000),
+  }),
   z.strictObject({ type: z.literal('play'), card, to: card, index }),
   z.strictObject({ type: z.literal('meld'), cards: z.array(card).length(3) }),
   z.strictObject({ type: z.literal('draw') }),

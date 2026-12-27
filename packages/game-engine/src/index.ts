@@ -1,6 +1,7 @@
 import type { GameAction, Group } from '@thodjod/shared'
 import { isMeld, sortMeld, validBoard } from './meld.js'
 import { findOpenSpace } from './placement.js'
+import { translateGroups } from './translateGroups.js'
 import { createRng, shuffle, type Entropy } from './rng.js'
 import {
   HAND_SIZE,
@@ -229,6 +230,19 @@ export function startGame(ids: string[], seed: Entropy, now: number): Game {
   }
 }
 
+function draftMove(game: Game, board: Group[]): Game {
+  return {
+    ...game,
+    board,
+    hands: cloneHands(game.hands),
+    pile: game.pile.slice(),
+    placements: clonePlacements(game.placements),
+    undo: pushUndo(game.undo, game.board),
+    order: game.order.slice(),
+    turnStart: cloneBoard(game.turnStart),
+  }
+}
+
 function applyMove(game: Game, action: Extract<GameAction, { type: 'move' }>): Game {
   if (!isValidCardId(action.card)) {
     throw new Error('Invalid card ID')
@@ -287,18 +301,7 @@ function applyMove(game: Game, action: Extract<GameAction, { type: 'move' }>): G
       nextBoard.push({ x: action.x, y: action.y, cards: suffix })
     }
 
-    return {
-      board: nextBoard,
-      hands: cloneHands(game.hands),
-      pile: game.pile.slice(),
-      active: game.active,
-      turn: game.turn,
-      startedAt: game.startedAt,
-      placements: clonePlacements(game.placements),
-      undo: pushUndo(game.undo, game.board),
-      order: game.order.slice(),
-      turnStart: cloneBoard(game.turnStart),
-    }
+    return draftMove(game, nextBoard)
   }
 
   if (!isValidCardId(action.to)) {
@@ -336,18 +339,7 @@ function applyMove(game: Game, action: Extract<GameAction, { type: 'move' }>): G
     const nextBoard = cloneBoard(game.board)
     nextBoard[srcIdx] = { x: srcGroup.x, y: srcGroup.y, cards: reordered }
 
-    return {
-      board: nextBoard,
-      hands: cloneHands(game.hands),
-      pile: game.pile.slice(),
-      active: game.active,
-      turn: game.turn,
-      startedAt: game.startedAt,
-      placements: clonePlacements(game.placements),
-      undo: pushUndo(game.undo, game.board),
-      order: game.order.slice(),
-      turnStart: cloneBoard(game.turnStart),
-    }
+    return draftMove(game, nextBoard)
   }
 
   const dstGroup = game.board[dstIdx]!
@@ -378,18 +370,7 @@ function applyMove(game: Game, action: Extract<GameAction, { type: 'move' }>): G
     }
   }
 
-  return {
-    board: nextBoard,
-    hands: cloneHands(game.hands),
-    pile: game.pile.slice(),
-    active: game.active,
-    turn: game.turn,
-    startedAt: game.startedAt,
-    placements: clonePlacements(game.placements),
-    undo: pushUndo(game.undo, game.board),
-    order: game.order.slice(),
-    turnStart: cloneBoard(game.turnStart),
-  }
+  return draftMove(game, nextBoard)
 }
 
 function applyPlay(
@@ -501,6 +482,8 @@ export function apply(game: Game, actor: string, action: GameAction, now: number
   switch (action.type) {
     case 'move':
       return applyMove(game, action)
+    case 'moveGroups':
+      return draftMove(game, translateGroups(game.board, action))
     case 'play':
       return applyPlay(game, actor, action, now)
     case 'meld':
