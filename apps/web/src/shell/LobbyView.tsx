@@ -9,6 +9,7 @@ import {
   Copy,
   Crown,
   History,
+  Link2,
   Loader2,
   Lock,
   LogOut,
@@ -26,6 +27,7 @@ import {
   type RoomView,
 } from '@thodjod/shared'
 import { FaultLineMark } from './BrandMark'
+import { roomLink } from '../roomLinks'
 import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
 import styles from './LobbyView.module.css'
 
@@ -54,17 +56,17 @@ export function LobbyView({
   onOpenMenu,
   onOpenRules,
 }: LobbyViewProps) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null)
 
   useEffect(() => {
     if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1800)
+    const timer = window.setTimeout(() => setCopied(null), 1800)
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  const handleCopy = async () => {
-    const ok = await copyToClipboard(room.code)
-    if (ok) setCopied(true)
+  const handleCopy = async (type: 'code' | 'link' = 'code') => {
+    const ok = await copyToClipboard(type === 'link' ? roomLink(room.code) : room.code)
+    if (ok) setCopied(type)
   }
 
   const hostPlayer = room.players.find((player) => player.id === room.host)
@@ -83,20 +85,20 @@ export function LobbyView({
           <span className={styles.divider} aria-hidden="true" />
           <button
             type="button"
-            className={`${styles.codeBtn} ${copied ? styles.codeCopied : ''}`}
+            className={`${styles.codeBtn} ${copied === 'code' ? styles.codeCopied : ''}`}
             onClick={() => void handleCopy()}
             aria-label={`Copy room code ${room.code}`}
             title="Copy room code"
           >
             <span>{room.code}</span>
-            {copied ? (
+            {copied === 'code' ? (
               <Check size={13} aria-hidden="true" />
             ) : (
               <Copy size={13} aria-hidden="true" />
             )}
           </button>
           <span className={styles.srOnly} aria-live="polite">
-            {copied ? `Room code ${room.code} copied` : ''}
+            {copied ? `Room ${copied} copied` : ''}
           </span>
         </div>
 
@@ -159,14 +161,14 @@ export function LobbyView({
             <h1 id="lobby-heading" className={styles.title}>
               {room.locked ? 'Room locked' : 'Your table'}
             </h1>
-            <p className={styles.subtitle}>Share this code with your players.</p>
+            <p className={styles.subtitle}>Share the code or invite link with your players.</p>
 
             <div className={styles.codeRow}>
               <span className={styles.bigCode} aria-label={`Room code ${room.code}`}>
                 {room.code}
               </span>
               <button type="button" className={styles.copyPill} onClick={() => void handleCopy()}>
-                {copied ? (
+                {copied === 'code' ? (
                   <>
                     <Check size={15} aria-hidden="true" />
                     <span>Copied</span>
@@ -177,6 +179,18 @@ export function LobbyView({
                     <span>Copy code</span>
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                className={styles.copyPill}
+                onClick={() => void handleCopy('link')}
+              >
+                {copied === 'link' ? (
+                  <Check size={15} aria-hidden="true" />
+                ) : (
+                  <Link2 size={15} aria-hidden="true" />
+                )}
+                <span>{copied === 'link' ? 'Copied' : 'Copy link'}</span>
               </button>
             </div>
 

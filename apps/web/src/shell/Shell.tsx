@@ -22,6 +22,7 @@ type PlacementNotice = {
 
 export function Shell({
   room,
+  invite,
   enter,
   send,
   review,
@@ -32,6 +33,7 @@ export function Shell({
   clockOffset,
 }: {
   room: RoomView | null
+  invite: string | null
   enter: (request: Entry) => void
   send: (action: Action) => void
   review: LoadReview
@@ -152,6 +154,8 @@ export function Shell({
     return (
       <>
         <EntryView
+          key={invite ?? 'home'}
+          invite={invite}
           enter={enter}
           pending={pending}
           connected={connected}

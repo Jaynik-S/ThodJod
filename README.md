@@ -20,7 +20,7 @@
 
 ## How to play
 
-Choose **Create room** and share the five-character code. Friends can enter it under **Join room**. To play both seats on one device, use a private window or a second browser profile.
+Choose **Create room** and share the five-character code or use **Copy link**. A link like `?room=ABCDE` opens **Join room** with the code filled in. It contains only the room code. A matching saved seat reconnects automatically, and opening another invite keeps your previous seat available by its code or link. To play both seats on one device, use a private window or a second browser profile.
 
 ![Two players in the lobby with the room code, critter picker, seat colors and Start game button](docs/assets/lobby.png)
 
