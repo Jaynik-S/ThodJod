@@ -89,6 +89,12 @@ function fixture(code: string, crowded = false) {
   r.version = 1
   return { r, seats }
 }
+const lobby = newRoom('DEALS', Date.now())
+const lobbyHost = join(lobby, 'Host', Date.now())
+for (const name of ['A', 'B', 'C', 'D']) join(lobby, name, Date.now())
+lobby.handSize = 30
+lobby.version = 1
+
 function fullTable() {
   const now = Date.now()
   const r = newRoom('EIGHT', now)
@@ -102,11 +108,6 @@ function fullTable() {
   return { r, seats }
 }
 const eight = fullTable()
-const lobby = newRoom('DEALS', Date.now())
-const lobbyHost = join(lobby, 'Host', Date.now())
-for (const name of ['A', 'B', 'C', 'D']) join(lobby, name, Date.now())
-lobby.handSize = 30
-lobby.version = 1
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
