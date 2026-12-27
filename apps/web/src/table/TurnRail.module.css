@@ -302,7 +302,7 @@
   box-shadow:
     0 0 0 2px #872113,
     0 0 0 5px rgba(185, 52, 36, 0.28);
-  animation: timerUrgentPulse 1.4s ease-in-out infinite;
+  animation: timerUrgentPulse 1s ease-in-out infinite;
 }
 
 .timerPillOvertime {
@@ -444,6 +444,7 @@
 
 @keyframes timerUrgentPulse {
   50% {
+    background-color: #c1341c;
     transform: scale(1.06);
     box-shadow:
       0 0 0 2px #872113,
