@@ -12,6 +12,7 @@ import {
   tick,
   due,
   restoreAvatars,
+  restoreGameTimes,
   normalizeTimer,
 } from './room.js'
 import type { Store } from './store.js'
@@ -51,6 +52,7 @@ export class Tables {
     const now = this.clock()
     for (const room of await this.db.load()) {
       restoreAvatars(room)
+      restoreGameTimes(room)
       room.reviewFrom ??= room.game?.turn ?? 1
       room.timer = normalizeTimer(room.timer)
       if (room.game) assertConservation(room.game)

@@ -43,6 +43,8 @@ export type Room = {
   players: Seat[]
   timer: Timer
   game: Game | null
+  gameStartedAt?: number
+  gameEndedAt?: number
   deadline: number | null
   history: RoomView['history']
   draws?: Record<string, DrawSnapshot[]>
@@ -91,6 +93,18 @@ export function restoreAvatars(room: Room) {
   for (const seat of room.players) seat.avatar ??= unusedAvatar(room)
 }
 
+export function restoreGameTimes(room: Room) {
+  if (!room.game) return
+  // Legacy history is capped. If the start rolled off, preserve the earliest
+  // known in-game timestamp as a lower bound on elapsed time.
+  const turnStart = room.game.startedAt
+  room.gameStartedAt ??=
+    room.history.find((entry) => entry.text === 'Game started')?.at ??
+    Math.min(room.history[0]?.at ?? turnStart, turnStart)
+  if (!room.game.active)
+    room.gameEndedAt ??= room.history.find((entry) => entry.text === 'Game over')?.at ?? turnStart
+}
+
 export function join(r: Room, name: string, now: number) {
   requireRule(!r.game && !r.locked, 'This room is closed to new players.')
   requireRule(r.players.length < 8, 'This table is full.')
@@ -129,6 +143,8 @@ function updateGame(
   auto = false,
 ) {
   const previous = r.game
+  if (!previous) r.gameStartedAt = now
+  if (!g.active) r.gameEndedAt = now
   if (previous?.active && g.pile.length === previous.pile.length - 1) {
     const id = previous.active
     const draw = { turn: previous.turn, auto, hand: previous.hands[id], board: previous.turnStart }
@@ -302,6 +318,8 @@ export function view(r: Room, me: string, now: number): RoomView {
     version: r.version,
     me,
     now,
+    gameStartedAt: r.gameStartedAt,
+    gameEndedAt: r.gameEndedAt,
     host: r.host,
     locked: r.locked,
     timer: r.timer,
