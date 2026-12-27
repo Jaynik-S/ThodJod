@@ -135,28 +135,13 @@ function finishDraw(game: Game, actor: string, committedBoard: Group[], now: num
 
   const nextHands = cloneHands(game.hands)
 
-  if (game.pile.length === 0) {
-    return {
-      board: committedBoard,
-      hands: nextHands,
-      pile: [],
-      active: null,
-      turn: game.turn + 1,
-      startedAt: now,
-      placements: rankRemaining(game.placements, game.order, nextHands),
-      undo: [],
-      order: [],
-      turnStart: cloneBoard(committedBoard),
-    }
-  }
-
-  const drawn = game.pile[0]!
+  const drawn = game.pile[0]
   const nextPile = game.pile.slice(1)
   const actorHand = nextHands[actor]
   if (!actorHand) {
     throw new Error('Active player hand not found')
   }
-  actorHand.push(drawn)
+  if (drawn !== undefined) actorHand.push(drawn)
 
   if (nextPile.length === 0) {
     return {
@@ -550,31 +535,7 @@ export function apply(game: Game, actor: string, action: GameAction, now: number
   }
 }
 
-export function skip(game: Game, now: number): Game {
-  const active = assertActiveGame(game)
-  assertFiniteNumber(now, 'Invalid timestamp')
-
-  const idx = game.order.indexOf(active)
-  if (idx === -1) {
-    throw new Error('Active player is not in rotation')
-  }
-
-  const rolledBack = cloneBoard(game.turnStart)
-  const nextActive = game.order[(idx + 1) % game.order.length]!
-
-  return {
-    board: rolledBack,
-    hands: cloneHands(game.hands),
-    pile: game.pile.slice(),
-    active: nextActive,
-    turn: game.turn + 1,
-    startedAt: now,
-    placements: clonePlacements(game.placements),
-    undo: [],
-    order: game.order.slice(),
-    turnStart: cloneBoard(rolledBack),
-  }
-}
+export { autoDraw as skip }
 
 export function autoDraw(game: Game, now: number): Game {
   const active = assertActiveGame(game)

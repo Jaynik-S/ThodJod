@@ -716,8 +716,8 @@ describe('timer helpers: skip and autoDraw', () => {
     expect(skipped.active).toBe('p2')
     expect(skipped.turn).toBe(5)
     expect(skipped.startedAt).toBe(2000)
-    expect(skipped.hands['p1']).toEqual(g.hands['p1'])
-    expect(skipped.pile).toEqual(g.pile)
+    expect(skipped.hands['p1']).toEqual([...g.hands['p1'], g.pile[0]])
+    expect(skipped.pile).toEqual(g.pile.slice(1))
     assertConservation(skipped)
   })
 
@@ -918,14 +918,12 @@ describe('property-based invariants (fast-check)', () => {
             const snapshotBefore = structuredClone(game)
             const actor = game.active
 
+            let next: Game
             try {
-              let next: Game
               if (step.kind === 'skip') {
                 next = skip(game, now)
-                expect(validBoard(next.board)).toBe(true)
               } else if (step.kind === 'autoDraw') {
                 next = autoDraw(game, now)
-                expect(validBoard(next.board)).toBe(true)
               } else if (step.kind === 'remove') {
                 const target = game.order[step.playerIdx % game.order.length]!
                 next = removePlayer(game, target, step.seed, now)
@@ -975,32 +973,27 @@ describe('property-based invariants (fast-check)', () => {
                   }
                 }
                 next = apply(game, actor, action, now)
-                if (
-                  action.type === 'draw' ||
-                  action.type === 'meld' ||
-                  action.type === 'play' ||
-                  action.type === 'reset'
-                ) {
-                  expect(validBoard(next.board)).toBe(true)
-                }
               }
-
-              // Original state was never mutated
-              expect(game).toEqual(snapshotBefore)
-              // Conservation always holds
-              assertConservation(next)
-              // Undo never exceeds cap
-              expect(next.undo.length).toBeLessThanOrEqual(UNDO_LIMIT)
-              // Ended game always has a valid board
-              if (next.active === null) {
-                expect(validBoard(next.board)).toBe(true)
-              }
-              game = next
             } catch (err) {
+              if (['skip', 'autoDraw', 'remove'].includes(step.kind)) throw err
               expect(err).toBeInstanceOf(Error)
-              // Even on error, original state is never mutated
               expect(game).toEqual(snapshotBefore)
+              continue
             }
+            if (next.turn !== game.turn || step.kind === 'reset') {
+              expect(validBoard(next.board)).toBe(true)
+            }
+            // Original state was never mutated
+            expect(game).toEqual(snapshotBefore)
+            // Conservation always holds
+            assertConservation(next)
+            // Undo never exceeds cap
+            expect(next.undo.length).toBeLessThanOrEqual(UNDO_LIMIT)
+            // Ended game always has a valid board
+            if (next.active === null) {
+              expect(validBoard(next.board)).toBe(true)
+            }
+            game = next
           }
         },
       ),

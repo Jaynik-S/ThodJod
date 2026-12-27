@@ -93,8 +93,9 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
               </li>
               <li>
                 With <strong>Grace</strong> on, you can keep playing at zero until the host skips
-                your turn. With Grace off, you draw one automatically at zero. Both a skip and an
-                automatic draw undo your unfinished moves.
+                your turn. With Grace off, your turn ends at zero. Either way, a forced turn end
+                undoes your edits and draws one card for you. The same applies after 60 seconds
+                disconnected on your turn while others are online.
               </li>
               <li>
                 Rank and Suit keep new cards sorted until you drag a card to reorder your hand.

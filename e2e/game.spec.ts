@@ -418,7 +418,14 @@ test('Grace permits continued editing at zero until the host skips, then resets'
   await expect(skip(host)).toHaveCount(0)
   const game = (await saved('GRACE')).game!
   expect(game.board).toEqual(grace.r.game!.board)
-  expect(game.hands).toEqual(grace.r.game!.hands)
+  const before = grace.r.game!
+  expect(game.hands).toEqual({
+    ...before.hands,
+    [before.active!]: [...before.hands[before.active!], before.pile[0]],
+  })
+  expect(game.pile).toEqual(before.pile.slice(1))
+  await expect(card(active, before.pile[0])).toBeVisible()
+  await expect(card(host, before.pile[0])).toHaveCount(0)
   expect(game.turn).toBe(2)
   await configureTimer(host, 'off')
   await expect(active.getByRole('timer')).toHaveCount(0)

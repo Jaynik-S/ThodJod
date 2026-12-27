@@ -2,7 +2,6 @@ import { createHash, randomBytes, randomFillSync, randomUUID } from 'node:crypto
 import {
   startGame,
   apply,
-  skip,
   autoDraw,
   removePlayer,
   endGame,
@@ -145,6 +144,13 @@ function updateGame(
   if (!g.active || previous?.turn !== g.turn) setTimer(r, now)
   if (!g.active) log(r, now, 'Game over')
 }
+function forceDraw(r: Room, g: Game, now: number, skipped: boolean) {
+  const name = r.players.find((s) => s.id === g.active)!.name
+  const entry = g.pile.length
+    ? name + (skipped ? ' was skipped and drew a card' : ' drew automatically')
+    : 'The draw pile is empty'
+  updateGame(r, autoDraw(g, now), now, entry, true)
+}
 export function execute(r: Room, actor: string, c: Command, now: number) {
   const p = r.players.find((p) => p.id === actor)
   requireRule(p && p.offline === null, 'Seat unavailable.')
@@ -228,8 +234,7 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       requireRule(g?.active, 'There is no active turn to skip.')
       requireRule(r.timer.mode === 'grace', 'Skipping is only available in grace mode.')
       requireRule(r.deadline !== null && r.deadline <= now, 'The turn timer has not expired yet.')
-      const activeSeat = r.players.find((s) => s.id === g.active)!
-      updateGame(r, skip(g, now), now, activeSeat.name + ' was skipped')
+      forceDraw(r, g, now, true)
       break
     }
     case 'end':
@@ -255,7 +260,9 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
           : a.type === 'meld'
             ? playedEntry(p.name, a.cards, next.board)
             : a.type === 'draw'
-              ? p.name + ' drew a card'
+              ? g.pile.length
+                ? p.name + ' drew a card'
+                : 'The draw pile is empty'
               : undefined
       updateGame(r, next, now, entry)
     }
@@ -284,14 +291,7 @@ export function tick(r: Room, now: number) {
   if (d.hostDue) transfer(r, now)
   const g = r.game
   if (g?.active && (d.skipDue || d.drawDue)) {
-    const name = r.players.find((s) => s.id === g.active)!.name
-    updateGame(
-      r,
-      d.skipDue ? skip(g, now) : autoDraw(g, now),
-      now,
-      name + (d.skipDue ? ' was skipped' : ' drew automatically'),
-      d.drawDue,
-    )
+    forceDraw(r, g, now, d.skipDue)
   }
   return d.hostDue || d.skipDue || d.drawDue
 }
