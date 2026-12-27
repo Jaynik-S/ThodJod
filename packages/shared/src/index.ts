@@ -116,6 +116,8 @@ export type RoomView = {
   code: string
   version: number
   now: number
+  gameStartedAt?: number
+  gameEndedAt?: number
   me: string
   host: string
   locked: boolean

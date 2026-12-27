@@ -349,20 +349,19 @@
   flex: none;
   background: var(--cream, #f5ead9);
   border-top: 1px solid rgba(64, 44, 36, 0.11);
-  padding: 10px clamp(16px, 3.85vw, 56px) 19px;
+  padding: 7px clamp(12px, 2vw, 32px) 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
   position: relative;
   z-index: 5;
 }
 
 .handHeader {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
+  gap: 6px 10px;
   position: relative;
 }
 
@@ -408,8 +407,8 @@
 
 .avatar {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -473,10 +472,6 @@
 
 /* Center Selection / Action Bar */
 .selectionBar {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -562,6 +557,7 @@
 
 /* Right Sort Controls */
 .sortCluster {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -610,7 +606,7 @@
 .handStage {
   position: relative;
   width: 100%;
-  height: clamp(118px, 14.5vw, 146px);
+  height: clamp(108px, 15dvh, 132px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -758,29 +754,58 @@
 
 @media (max-width: 760px) {
   .handRail {
-    padding: 8px 12px 12px;
-    gap: 6px;
+    padding: 6px 10px 8px;
+    gap: 10px;
   }
 
   .handHeader {
-    flex-wrap: wrap;
-    min-height: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .selectionBar {
-    position: static;
-    transform: none;
-    order: 3;
-    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: 2;
     justify-content: center;
   }
 
+  .selectionBar:empty {
+    display: none;
+  }
+
   .handStage {
-    height: 112px;
-    padding-top: 14px;
+    height: 108px;
   }
 
   .handCardSelected {
     transform: translateY(-10px);
   }
+}
+
+@media (max-width: 699px) {
+  .handStage {
+    height: 104px;
+    padding-top: 12px;
+  }
+}
+
+/* Sixteen cards need 384px at the minimum legible overlap. Keep the
+   controls inset, and preserve horizontal scrolling below that width. */
+@media (max-width: 404px) {
+  .handStage {
+    width: calc(100% + 14px);
+    margin-inline: -7px;
+  }
+
+  .handCard:last-of-type .handCheckBadge {
+    right: 0;
+  }
+}
+
+.handRail:has(.handEmpty) {
+  gap: 4px;
+}
+
+.handStage:has(.handEmpty) {
+  height: auto;
+  padding: 0;
 }

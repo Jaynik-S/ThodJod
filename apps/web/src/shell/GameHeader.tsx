@@ -1,206 +1,139 @@
-import { PlayerAvatar } from './PlayerAvatar'
-import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Crown, History, SlidersHorizontal, WifiOff, BookOpen } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { BookOpen, History, SlidersHorizontal, WifiOff } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
 import { FaultLineMark, MiniCardsIcon } from './BrandMark'
-import { copyToClipboard, ordinal } from './utils'
+import { FullscreenButton } from './FullscreenButton'
+import { GameRuntime } from './GameRuntime'
+import { PlayerAvatar } from './PlayerAvatar'
+import { ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
 type GameHeaderProps = {
   onReview?: () => void
   room: RoomView
+  clockOffset: number
   isHost: boolean
   onOpenHistory: () => void
   onOpenMenu: () => void
 }
 
-export function GameHeader({ room, isHost, onOpenHistory, onOpenMenu, onReview }: GameHeaderProps) {
-  const [copied, setCopied] = useState(false)
-  const activeItemRef = useRef<HTMLLIElement | null>(null)
-
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1800)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-
-  const me = room.players.find((player) => player.id === room.me) ?? null
-  const opponents = room.players.filter((player) => player.id !== room.me)
-  const activeId = room.game?.active ?? null
-  const isMyTurn = activeId !== null && activeId === room.me
-  const hasActiveTurn = activeId !== null
-  const compact = opponents.length + (isMyTurn ? 1 : 0) >= 5
-
-  useEffect(() => {
-    const el = activeItemRef.current
-    if (!el || typeof el.scrollIntoView !== 'function') return
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({
-      behavior: reduced ? 'auto' : 'smooth',
-      inline: 'nearest',
-      block: 'nearest',
-    })
-  }, [activeId])
-
-  const handleCopy = async () => {
-    const ok = await copyToClipboard(room.code)
-    if (ok) setCopied(true)
-  }
-
+function PlayerSeats({ room }: { room: RoomView }) {
   return (
-    <header className={`${styles.header} ${isMyTurn ? styles.headerOwnTurn : ''}`}>
-      <div className={styles.left}>
-        <div className={styles.brand}>
-          <FaultLineMark size={30} variant="dark" />
-          <span className={styles.wordmark}>ThodJod</span>
-        </div>
-        <span className={styles.divider} aria-hidden="true" />
-        <button
-          type="button"
-          className={`${styles.codeBtn} ${copied ? styles.codeCopied : ''}`}
-          onClick={() => void handleCopy()}
-          aria-label={`Copy room code ${room.code}`}
-          title="Copy room code"
-        >
-          <span>{room.code}</span>
-          {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-        </button>
-        <span className={styles.srOnly} aria-live="polite">
-          {copied ? `Room code ${room.code} copied` : ''}
-        </span>
+    <ul
+      className={styles.seats}
+      aria-label="Players"
+      style={{ '--others': room.players.length - 1 } as CSSProperties}
+    >
+      {room.players.map((player) => {
+        const active = room.game?.active === player.id
+        const local = player.id === room.me
+        const place = player.rank !== null ? ordinal(player.rank) : null
+        const status = [
+          player.name,
+          local && 'you',
+          active && (local ? 'your turn' : 'active turn'),
+          place ? place + ' place' : player.count + (player.count === 1 ? ' card' : ' cards'),
+          !player.connected && 'disconnected',
+        ].filter(Boolean)
+        return (
+          <li
+            key={player.id}
+            data-player-id={player.id}
+            className={[
+              styles.seat,
+              active ? styles.active : styles.waiting,
+              place && styles.finished,
+              local && styles.local,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-current={active ? 'step' : undefined}
+            aria-label={status.join(', ')}
+            title={status.join(' · ')}
+          >
+            <div className={styles.portrait}>
+              <PlayerAvatar className={styles.avatar} player={player} />
+              {place ? (
+                <span className={styles.place}>{place}</span>
+              ) : (
+                !player.connected && (
+                  <WifiOff className={styles.offline} size={14} aria-hidden="true" />
+                )
+              )}
+            </div>
+            <div className={styles.meta}>
+              <bdi className={styles.name}>{player.name}</bdi>
+              <span className={styles.detail}>
+                {active && <strong>{local ? 'Your turn' : 'Turn'}</strong>}
+                {place ? (
+                  'Finished'
+                ) : (
+                  <>
+                    <MiniCardsIcon size={12} />
+                    {player.count}
+                  </>
+                )}
+                {local && !active && <strong>You</strong>}
+              </span>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export function GameHeader({
+  room,
+  clockOffset,
+  isHost,
+  onOpenHistory,
+  onOpenMenu,
+  onReview,
+}: GameHeaderProps) {
+  const active = room.players.find((player) => player.id === room.game?.active)
+  return (
+    <header
+      className={`${styles.header} ${room.game?.active === room.me ? styles.headerOwnTurn : ''}`}
+    >
+      <div className={styles.brand}>
+        <FaultLineMark size={28} variant="dark" />
+        <span className={styles.wordmark}>ThodJod</span>
+        <GameRuntime room={room} clockOffset={clockOffset} />
       </div>
-
-      <div className={styles.opponentsWrap} aria-label="Players">
-        <ul className={`${styles.opponents} ${compact ? styles.opponentsCompact : ''}`}>
-          {isMyTurn && me && (
-            <li
-              ref={activeItemRef}
-              className={`${styles.opponent} ${styles.opponentOwnActive}`}
-              aria-current="step"
-              aria-label={`${me.name}, your turn, ${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
-              title={`${me.name} · Your turn · ${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
-            >
-              <PlayerAvatar className={styles.avatar} player={me} />
-
-              <div className={styles.meta}>
-                <div className={styles.nameRow}>
-                  <span className={styles.name}>{me.name}</span>
-                  <span className={`${styles.turnBadge} ${styles.turnBadgeOwn}`} aria-hidden="true">
-                    Your turn
-                  </span>
-                </div>
-                <span className={styles.sub}>
-                  <MiniCardsIcon size={compact ? 11 : 12} />
-                  <span>
-                    {compact ? me.count : `${me.count} ${me.count === 1 ? 'card' : 'cards'}`}
-                  </span>
-                </span>
-              </div>
-            </li>
-          )}
-
-          {opponents.map((player) => {
-            const isActive = activeId === player.id
-            const isOffline = !player.connected
-            const isRanked = player.rank !== null
-            const cardWord = player.count === 1 ? 'card' : 'cards'
-
-            const statusParts: string[] = [player.name]
-            if (isActive) statusParts.push('active turn')
-            if (isRanked && player.rank !== null) statusParts.push(`${ordinal(player.rank)} place`)
-            else statusParts.push(`${player.count} ${cardWord}`)
-            if (isOffline) statusParts.push('disconnected')
-
-            return (
-              <li
-                key={player.id}
-                ref={isActive ? activeItemRef : undefined}
-                className={[
-                  styles.opponent,
-                  isActive ? styles.opponentActive : hasActiveTurn ? styles.opponentWaiting : '',
-                  isOffline ? styles.opponentOffline : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-current={isActive ? 'step' : undefined}
-                aria-label={statusParts.join(', ')}
-                title={statusParts.join(' · ')}
-              >
-                <PlayerAvatar className={styles.avatar} player={player} />
-
-                <div className={styles.meta}>
-                  <div className={styles.nameRow}>
-                    <span className={styles.name}>{player.name}</span>
-                    {isActive && (
-                      <span className={styles.turnBadge} aria-hidden="true">
-                        Turn
-                      </span>
-                    )}
-                  </div>
-
-                  {isOffline ? (
-                    <span className={`${styles.sub} ${styles.subOffline}`}>
-                      <WifiOff size={12} aria-hidden="true" />
-                      <span>
-                        {isRanked && player.rank !== null
-                          ? `Offline · ${ordinal(player.rank)}`
-                          : compact
-                            ? `Off · ${player.count}`
-                            : `Offline · ${player.count}`}
-                      </span>
-                    </span>
-                  ) : isRanked && player.rank !== null ? (
-                    <span className={`${styles.sub} ${styles.subRank}`}>
-                      <Crown size={12} className={styles.rankIcon} aria-hidden="true" />
-                      <span>
-                        {compact ? ordinal(player.rank) : `${ordinal(player.rank)} place`}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className={styles.sub}>
-                      <MiniCardsIcon size={compact ? 11 : 12} />
-                      <span>{compact ? player.count : `${player.count} ${cardWord}`}</span>
-                    </span>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-
+      <PlayerSeats room={room} />
+      {active && room.players.length >= 6 && (
+        <bdi aria-hidden="true" className={styles.narrowName}>
+          {active.name}
+        </bdi>
+      )}
       <div className={styles.toolbar}>
         {onReview && (
           <button
+            type="button"
             className={styles.outlineBtn}
             onClick={onReview}
             aria-label="Miss Review"
             title="Miss Review"
           >
             <BookOpen size={16} />
-            <span className={styles.btnLabel}>Miss Review</span>
+            <span>Miss Review</span>
           </button>
         )}
-        <button
-          type="button"
-          className={styles.ghostBtn}
-          onClick={onOpenHistory}
-          aria-label="History"
-        >
-          <History size={15} aria-hidden="true" />
-          <span className={styles.btnLabel}>History</span>
+        <button type="button" onClick={onOpenHistory} aria-label="History" title="History">
+          <History size={16} aria-hidden="true" />
+          <span>History</span>
         </button>
-
+        <FullscreenButton />
         <button
           type="button"
           className={styles.outlineBtn}
           onClick={onOpenMenu}
           aria-label={isHost ? 'Host controls' : 'Table menu'}
+          title={isHost ? 'Host controls' : 'Table menu'}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span className={styles.btnLabel}>{isHost ? 'Host controls' : 'Menu'}</span>
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          <span>{isHost ? 'Host controls' : 'Menu'}</span>
         </button>
       </div>
     </header>
