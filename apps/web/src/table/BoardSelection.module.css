@@ -1,0 +1,28 @@
+.marquee {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  border: 2px solid var(--paper);
+  border-radius: 4px;
+  background: rgba(255, 244, 211, 0.22);
+  box-shadow: 0 0 0 1px rgba(64, 35, 27, 0.55);
+}
+
+.surface[data-selecting] {
+  cursor: crosshair;
+}
+
+.surface [data-stack-selected] {
+  outline: 3px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 7px var(--accent),
+    var(--shadow-card);
+  z-index: 15;
+}
+
+.surface[data-moving] [data-stack-selected] {
+  box-shadow:
+    0 0 0 7px var(--accent),
+    0 16px 28px rgba(55, 29, 12, 0.36);
+}

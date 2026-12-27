@@ -43,6 +43,8 @@ import {
 import styles from './Table.module.css'
 import { TurnRail } from './TurnRail'
 import { useHand } from './useHand'
+import { useBoardSelection } from './useBoardSelection'
+import selectionStyles from './BoardSelection.module.css'
 import handStyles from './Hand.module.css'
 import historyStyles from '../shell/History.module.css'
 
@@ -180,6 +182,24 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     [room, pending, activeSelectedHand],
   )
 
+  const clearSelection = useCallback(() => {
+    setSelectedHand([])
+    setSelectedBoard(null)
+    setClickHoverTarget(null)
+  }, [])
+  const {
+    selection,
+    clear: clearStacks,
+    handlers,
+  } = useBoardSelection(
+    boardRef,
+    board,
+    controls.canManipulate && !drag,
+    room.version,
+    clearSelection,
+    send,
+  )
+
   // Validate selectedBoard against current board and turn authority
   const activeSelectedBoard = useMemo<SelectedBoardState | null>(() => {
     if (!controls.canManipulate || !selectedBoard) return null
@@ -252,14 +272,13 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDrag(null)
-        setSelectedBoard(null)
-        setSelectedHand([])
-        setClickHoverTarget(null)
+        clearStacks()
+        clearSelection()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [clearSelection, clearStacks])
 
   // WAAPI FLIP animation when board cards reposition, split, join, or newly arrive
   useLayoutEffect(() => {
@@ -539,12 +558,16 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
   )
 
   // Click/tap handler for hand cards (multiselect)
-  const handleHandCardClick = useCallback((cardId: number) => {
-    if (suppressClickRef.current) return
-    setSelectedBoard(null)
-    setClickHoverTarget(null)
-    setSelectedHand((prev) => toggleHandSelection(prev, cardId))
-  }, [])
+  const handleHandCardClick = useCallback(
+    (cardId: number) => {
+      if (suppressClickRef.current) return
+      clearStacks()
+      setSelectedBoard(null)
+      setClickHoverTarget(null)
+      setSelectedHand((prev) => toggleHandSelection(prev, cardId))
+    },
+    [clearStacks],
+  )
 
   // Explicit prepend / append click handler on target group
   const commitPlacementOntoGroup = useCallback(
@@ -572,6 +595,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     (e: ReactMouseEvent<HTMLButtonElement>, group: Group, cardId: number, cardIndex: number) => {
       e.stopPropagation()
       if (suppressClickRef.current || !controls.canManipulate) return
+      clearStacks()
 
       const targetGroupId = group.cards[0]!
       const computeClickIndex = (): number => {
@@ -609,7 +633,13 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
       setClickHoverTarget(null)
       setSelectedBoard({ cardId, groupId: targetGroupId, cardIndex })
     },
-    [controls.canManipulate, activeSelectedHand, activeSelectedBoard, commitPlacementOntoGroup],
+    [
+      controls.canManipulate,
+      activeSelectedHand,
+      activeSelectedBoard,
+      commitPlacementOntoGroup,
+      clearStacks,
+    ],
   )
 
   // Click empty clay board while a board suffix is selected -> free placement at clicked position
@@ -702,12 +732,6 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     send({ type: 'reset' })
   }, [controls.canReset, send])
 
-  const clearSelection = useCallback(() => {
-    setSelectedHand([])
-    setSelectedBoard(null)
-    setClickHoverTarget(null)
-  }, [])
-
   if (!game) return null
 
   const mePlayer = room.players.find((p) => p.id === room.me)
@@ -727,7 +751,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
       ? selectedBoardGroup.cards.length - activeSelectedBoard.cardIndex
       : 0
 
-  const isDraggingActive = Boolean(drag?.active)
+  const isDraggingActive = Boolean(drag?.active || selection?.delta)
 
   return (
     <div className={`${styles.root} ${isDraggingActive ? styles.rootDragging : ''}`}>
@@ -748,7 +772,15 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
           onUndo={handleUndo}
         />
 
-        <div className={styles.boardScroll}>
+        <div
+          className={`${styles.boardScroll} ${selectionStyles.surface}`}
+          data-selecting={selection?.box ? true : undefined}
+          data-moving={selection?.delta ? true : undefined}
+          {...handlers}
+          onContextMenu={(e) => {
+            if (controls.canManipulate && e.button === 2) e.preventDefault()
+          }}
+        >
           <div className={styles.boardViewport} ref={boardViewportRef}>
             <div
               className={styles.boardScaler}
@@ -768,13 +800,23 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
                 }}
                 onClick={handleBoardBackgroundClick}
                 aria-label="Card table play area"
+                title={controls.canManipulate ? 'Right-drag to select whole stacks' : undefined}
               >
+                {selection?.box && (
+                  <div
+                    className={selectionStyles.marquee}
+                    style={selection.box}
+                    aria-hidden="true"
+                  />
+                )}
                 {board.map((group) => {
                   const groupId = group.cards[0]
                   if (groupId === undefined) return null
                   const h = groupHeight(group.cards.length)
                   const valid = isMeld(group.cards)
                   const isTarget = activeInsertion?.groupId === groupId
+                  const stackSelected = selection?.ids.has(groupId)
+                  const delta = stackSelected && selection?.delta
                   const canReceiveClickPlace =
                     isClickPlacementMode &&
                     (!activeSelectedBoard || activeSelectedBoard.groupId !== groupId)
@@ -783,9 +825,15 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
                     <div
                       key={groupId}
                       data-group={groupId}
+                      data-stack-selected={stackSelected || undefined}
                       data-invalid={valid ? undefined : 'true'}
                       className={`${styles.group} ${!valid ? styles.groupInvalid : ''} ${isTarget ? styles.groupTarget : ''}`}
-                      style={{ left: group.x, top: group.y, height: h }}
+                      style={{
+                        left: group.x,
+                        top: group.y,
+                        height: h,
+                        transform: delta ? `translate(${delta.dx}px, ${delta.dy}px)` : undefined,
+                      }}
                       onPointerMove={(e) => handleGroupPointerMove(e, group)}
                       onPointerLeave={() => handleGroupPointerLeave(groupId)}
                     >
@@ -817,7 +865,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
                             data-card={cardId}
                             data-located={located?.includes(cardId) || undefined}
                             aria-label={`${cardAriaLabel(cardId)}${!valid ? ', incomplete meld' : ''}`}
-                            aria-pressed={isSelectedSuffix || undefined}
+                            aria-pressed={stackSelected || isSelectedSuffix || undefined}
                             disabled={!controls.canManipulate}
                             className={[
                               styles.boardCard,
@@ -945,7 +993,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
           {location && (
             <span
               className={styles.locateNotice}
-              data-busy={Boolean(activeSelectedHand.length || activeSelectedBoard)}
+              data-busy={Boolean(activeSelectedHand.length || activeSelectedBoard || selection)}
               role="status"
             >
               {location.message}
@@ -954,6 +1002,21 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
 
           {/* Center: Selection indicator & 3-card Play / Split off controls */}
           <div className={styles.selectionBar} role="status" aria-live="polite">
+            {selection && selection.ids.size > 0 && (
+              <span className={styles.selText}>
+                <span>
+                  {selection.ids.size} {selection.ids.size === 1 ? 'stack' : 'stacks'} selected
+                </span>
+                <button
+                  type="button"
+                  className={styles.clearBtn}
+                  onClick={clearStacks}
+                  aria-label="Clear stack selection"
+                >
+                  <X size={14} strokeWidth={2.4} />
+                </button>
+              </span>
+            )}
             {activeSelectedHand.length > 0 && (
               <>
                 <span className={styles.selText}>
