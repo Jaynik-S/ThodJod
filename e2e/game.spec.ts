@@ -6,6 +6,7 @@ import { Pool } from 'pg'
 import { join, newRoom, execute } from '../apps/server/src/room'
 import { rank, suit } from '@thodjod/shared'
 import { store } from '../apps/server/src/store'
+import { checkFullscreen, checkHudSizes, checkSeats } from './hud'
 
 const origin = 'http://127.0.0.1:39471'
 const schema = 'test_' + randomUUID().replaceAll('-', '')
@@ -102,6 +103,11 @@ function fullTable() {
   return { r, seats }
 }
 const eight = fullTable()
+const longSeat = eight.seats[1].seat
+longSeat.name = 'W'.repeat(24)
+const longHand = eight.r.game!.hands[longSeat.id]
+longHand.push(...eight.r.game!.pile.splice(0, 16 - longHand.length))
+eight.r.gameStartedAt = Date.now() - 3_610_000
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
@@ -181,6 +187,17 @@ test('a full table keeps compact critters and the active player badge', async ({
   )
   await host.screenshot({ path: test.info().outputPath('eight.png') })
   await guest.screenshot({ path: test.info().outputPath('turn.png') })
+  await checkFullscreen(host)
+  const ids = eight.r.players.map((p) => p.id)
+  await checkSeats(guest, ids, 'Maya')
+  await draw(host).click()
+  await expect(draw(guest)).toBeEnabled()
+  await checkSeats(guest, ids, longSeat.name)
+  await checkSeats(host, ids, longSeat.name)
+  await checkHudSizes(guest, longSeat.name)
+  await expect(guest.getByLabel('Game duration')).toHaveText(/^01:\d\d:\d\d$/)
+  await guest.reload()
+  await expect(guest.getByLabel('Game duration')).toHaveText(/^01:\d\d:\d\d$/)
   await host.close()
   await guest.close()
 })
@@ -285,6 +302,7 @@ test('split, rejoin, reset and recover draft after a process crash, then play th
   await expect(card(page, 54)).toBeVisible()
   await expect(board(other)).toBeVisible()
   expect(await game()).toEqual(draft)
+  expect((await saved('SPLIT')).gameStartedAt).toBe(split.r.gameStartedAt)
   await card(page, 54).click()
   await card(page, 1).click({ position: { x: 30, y: 60 } })
   await expect(draw(other)).toBeEnabled()
@@ -359,11 +377,15 @@ test('a finisher stays at the table and the host can end after first place', asy
   const end = page.getByRole('button', { name: 'End game' })
   await menu.click()
   await expect(end).toBeDisabled()
+  await expect(page.getByText(finish.r.code, { exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('menu.png'), animations: 'disabled' })
   await page.keyboard.press('Escape')
   for (const id of [43, 44, 45]) await card(page, id).click()
   await page.getByRole('button', { name: /^play/i }).click()
   await expect(page.getByText('You finished 1st')).toBeVisible()
+  const firstSeat = page.locator('header li').first()
+  await expect(firstSeat).toHaveAttribute('data-player-id', finish.r.host)
+  await expect(firstSeat.getByText('1st', { exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('finish.png'), animations: 'disabled' })
   await expect(draw(other)).toBeEnabled()
   await menu.click()
@@ -371,6 +393,13 @@ test('a finisher stays at the table and the host can end after first place', asy
   for (const viewer of [page, other])
     await expect(viewer.getByText('Final standings', { exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('standings.png'), animations: 'disabled' })
+  const frozen = await page.getByLabel('Game duration').innerText()
+  expect(frozen).toMatch(/^\d\d:\d\d$/)
+  const finished = await saved('PLAYS')
+  expect(finished.gameEndedAt).toBeGreaterThan(finished.gameStartedAt!)
+  await page.reload()
+  await expect(page.getByLabel('Game duration')).toHaveText(frozen)
+  await expect(other.getByLabel('Game duration')).toHaveText(frozen)
   await page.close()
   await other.close()
 })
