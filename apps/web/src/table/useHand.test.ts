@@ -254,8 +254,8 @@ describe('useHand pure helpers', () => {
   })
 
   describe('drawn-card detection & highlight lifecycle', () => {
-    it('uses a ~3 second highlight duration', () => {
-      expect(DRAWN_HIGHLIGHT_MS).toBe(3000)
+    it('keeps the glow for five seconds', () => {
+      expect(DRAWN_HIGHLIGHT_MS).toBe(5000)
     })
 
     it('avoids false highlights on initial deal, empty-to-dealt transition, repeated snapshots, and removals', () => {

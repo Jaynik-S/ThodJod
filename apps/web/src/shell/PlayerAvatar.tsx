@@ -148,11 +148,12 @@ export function PlayerAvatar({
   player,
   className,
 }: {
-  player: { avatar: Avatar; color: PlayerColor }
+  player: { id?: string; avatar: Avatar; color: PlayerColor }
   className?: string
 }) {
   return (
     <svg
+      data-avatar-player={player.id}
       className={className}
       aria-hidden="true"
       width="100%"
