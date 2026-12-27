@@ -58,6 +58,7 @@ export function TurnRail({
       : `${activePlayer?.name ?? 'Player'}’s turn`
 
   const timerState = computeTimerState(game, room.timer, nowMs)
+  const urgent = timerState.isOvertime || (timerState.isLowTime && timerState.remainingMs < 5000)
   const showHostSkip = room.me === room.host && timerState.hostSkipReady
   const hostSkipEnabled = canHostSkipTurn(room, timerState, pending)
   const hasTimerCluster = Boolean(timerState.label || showHostSkip || timerState.skipLabel)
@@ -138,18 +139,15 @@ export function TurnRail({
                 <span
                   className={[
                     styles.timerPill,
-                    timerState.isOvertime
-                      ? styles.timerPillOvertime
-                      : timerState.isLowTime
-                        ? styles.timerPillLow
-                        : '',
+                    urgent ? styles.timerUrgent : timerState.isLowTime ? styles.timerPillLow : '',
+                    timerState.isOvertime ? styles.timerPillOvertime : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   role="timer"
                   aria-live="off"
                 >
-                  {timerState.isOvertime ? (
+                  {urgent ? (
                     <AlertTriangle size={13} strokeWidth={2.3} aria-hidden="true" />
                   ) : (
                     <Clock size={13} strokeWidth={2.2} aria-hidden="true" />
@@ -184,7 +182,9 @@ export function TurnRail({
               ? showHostSkip
                 ? 'Turn time expired. Host can skip turn.'
                 : 'Turn time expired.'
-              : ''}
+              : urgent
+                ? 'Less than five seconds left.'
+                : ''}
           </span>
         </div>
 

@@ -392,9 +392,12 @@ test('Grace permits continued editing at zero until the host skips, then resets'
 }) => {
   const host = await restore(browser, grace)
   const active = await restore(browser, grace, 1)
+  await host.emulateMedia({ reducedMotion: 'reduce' })
   await expect(draw(active)).toBeEnabled()
   await configureTimer(host, 'grace')
   await expect(active.getByRole('timer')).toBeVisible()
+  await expect(active.getByRole('timer')).toHaveCSS('background-color', 'rgb(159, 40, 25)')
+  await expect(host.getByRole('timer')).toHaveCSS('animation-name', 'none')
   const skip = (p: Page) => p.getByRole('button', { name: /skip turn/i })
   await expect(skip(host)).toHaveCount(0)
   await expect(active.getByRole('heading', { name: 'Your turn' })).toBeVisible()
@@ -407,6 +410,9 @@ test('Grace permits continued editing at zero until the host skips, then resets'
     .not.toBe('none')
   await active.screenshot({ path: test.info().outputPath('low-time.png') })
   await expect(skip(host)).toBeEnabled({ timeout: 7500 })
+  await expect(host.getByRole('timer')).toHaveCSS('background-color', 'rgb(116, 20, 42)')
+  await expect(host.getByRole('timer')).toHaveCSS('animation-name', 'none')
+  await expect(active.getByRole('timer')).toHaveCSS('animation-duration', '1.4s')
   await expect(skip(active)).toHaveCount(0)
   await host.screenshot({ path: test.info().outputPath('grace.png') })
   await card(active, 2).click({ position: { x: 28, y: 10 } })
@@ -467,6 +473,7 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
     if (mode === 'Rank') {
       expect(expected.indexOf(drawn)).toBeLessThan(before.length)
       await expect(highlight(other)).toHaveCount(0)
+      await expect(highlight(page)).toHaveCSS('animation-duration', '5s')
       await page.screenshot({ path: test.info().outputPath('drawn.png') })
       await expect(highlight(page)).toHaveCount(0, { timeout: 6000 })
     }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { reorderHand, sortHandByRank, sortHandBySuit, syncHandOrder } from './model'
 
-export const DRAWN_HIGHLIGHT_MS = 3000
+export const DRAWN_HIGHLIGHT_MS = 5000
 
 export type SortMode = 'manual' | 'rank' | 'suit'
 
