@@ -116,7 +116,7 @@ export type RoomView = {
     count: number
     rank: number | null
   }[]
-  history: { at: number; text: string; cards?: number[]; groups?: number[][] }[]
+  history: { at: number; text: string; cards?: number[]; groups?: number[][]; replayTurn?: number }[]
   game: null | {
     board: Group[]
     hand: number[]
@@ -133,6 +133,7 @@ export type RoomView = {
 export type Result =
   { ok: true; token?: string; code?: string } | { ok: false; error: string; expired?: boolean }
 export interface ClientEvents {
+  replay: (turn: number, reply: (result: TurnReplay | null) => void) => void
   review: (player: string, reply: (result: ReviewResult) => void) => void
   enter: (entry: Entry, reply: (result: Result) => void) => void
   command: (command: Command, reply: (result: Result) => void) => void
@@ -141,6 +142,10 @@ export interface ServerEvents {
   state: (view: RoomView) => void
   out: (reason: string) => void
 }
+
+// Remove stacks by their old indices, then insert the changed stacks in final order.
+export type BoardChange = { removed: number[]; added: [index: number, group: Group][] }
+export type TurnReplay = { start: Group[]; changes: BoardChange[] }
 
 export type DrawSnapshot = { turn: number; auto: boolean; hand: number[]; board: Group[] }
 export type MissOption = {

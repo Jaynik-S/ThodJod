@@ -23,9 +23,14 @@ export type Peer = {
 }
 type SeatRef = { code: string; id: string }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-// Draws are immutable and may be large. Share them across commands.
-function copyRoom({ draws, ...room }: Room): Room {
-  return { ...structuredClone(room), draws }
+// Share immutable snapshots, copying the containers that commands can edit.
+function copyRoom({ draws, replays, replayDraft, ...room }: Room): Room {
+  return {
+    ...structuredClone(room),
+    draws,
+    replays: replays && { ...replays },
+    replayDraft: replayDraft && { ...replayDraft, changes: replayDraft.changes.slice() },
+  }
 }
 const makeCode = () =>
   Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
@@ -143,6 +148,12 @@ export class Tables {
       }
       this.broadcast(room)
     })
+  }
+  replay(peer: Peer, turn: number) {
+    const ref = this.connections.get(peer)
+    const room = ref && this.rooms.get(ref.code)
+    if (!ref || !room || !peer.live() || !room.players.some((p) => p.id === ref.id)) return null
+    return room.replays?.[turn] ?? null
   }
   review(peer: Peer, player: string) {
     const ref = this.connections.get(peer)
