@@ -98,6 +98,7 @@ const actionSchema = z.discriminatedUnion('type', [
     })
     .refine((a) => a.avatar !== undefined || a.color !== undefined),
   z.strictObject({ type: z.literal('start') }),
+  z.strictObject({ type: z.literal('rematch') }),
   z.strictObject({
     type: z.literal('handSize'),
     handSize: z.int().min(MIN_HAND_SIZE).max(MAX_HAND_SIZE),
@@ -144,6 +145,7 @@ export type RoomView = {
     hand: number[]
     active: string | null
     turn: number
+    turnStartedAt?: number
     canUndo: boolean
     dirty: boolean
     valid: boolean

@@ -22,6 +22,7 @@ it('keeps the original start across turns, history eviction and restore', () => 
   restoreGameTimes(restored)
   const snapshot = view(restored, room.host, 5000)
   expect(snapshot.gameStartedAt).toBe(1000)
+  expect(snapshot.game?.turnStartedAt).toBe(2000)
   expect(snapshot.gameEndedAt).toBeUndefined()
 })
 

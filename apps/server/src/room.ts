@@ -222,6 +222,23 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       checkDeal(r, a.handSize)
       r.handSize = a.handSize
       break
+    case 'rematch':
+      host()
+      requireRule(g?.active === null, 'Finish the game before returning to the lobby.')
+      // Explicit leavers remain on the podium but no longer own a seat.
+      // Keep disconnected seats so their existing resume tokens still work.
+      r.players = r.players.filter((seat) => seat.digest !== '')
+      r.game = null
+      delete r.gameStartedAt
+      delete r.gameEndedAt
+      r.deadline = null
+      r.history = []
+      delete r.replayDraft
+      delete r.replays
+      r.draws = {}
+      r.reviewFrom = 1
+      log(r, now, 'Returned to the lobby')
+      break
     case 'start':
       host()
       requireRule(!g && r.players.length >= 2, 'Need at least two players in the lobby.')
@@ -371,6 +388,7 @@ export function view(r: Room, me: string, now: number): RoomView {
       hand: g.hands[me] ?? [],
       active: g.active,
       turn: g.turn,
+      turnStartedAt: g.startedAt,
       canUndo: g.undo.length > 0,
       dirty: g.undo.length > 0,
       valid: validBoard(g.board),
