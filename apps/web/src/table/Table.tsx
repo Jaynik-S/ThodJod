@@ -40,6 +40,7 @@ import {
   toggleHandSelection,
   type DropTarget,
 } from './model'
+import { SpectatorHands } from './SpectatorHands'
 import { HandSpotlight } from './HandSpotlight'
 import styles from './Table.module.css'
 import { TurnRail } from './TurnRail'
@@ -999,248 +1000,254 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
       {/* ========================================================
           Bottom Hand Rail (with Hand Spotlight on own turn)
           ======================================================== */}
-      <section
-        className={`${styles.handRail} ${phase === 'spotlight' ? styles.handRailSpotlight : ''}`}
-        data-turn-cue={isMyTurn ? phase : undefined}
-        ref={handRailRef}
-        aria-label="Your hand"
-      >
-        <HandSpotlight phase={phase} />
-        <div className={styles.handHeader}>
-          {/* Left: Local player avatar, name & card count */}
-          <div
-            className={styles.meBlock}
-            aria-current={game.active === room.me ? 'step' : undefined}
-          >
-            <div className={styles.avatar} aria-hidden="true">
-              {mePlayer && <PlayerAvatar player={mePlayer} />}
-              {mePlayer && mePlayer.id === room.host && (
-                <span className={styles.hostCrown} title="Host">
-                  <Crown size={10} strokeWidth={2.4} />
-                </span>
-              )}
-            </div>
-            <div className={styles.meText}>
-              <div className={styles.meName}>
-                <span>{mePlayer?.name ?? 'You'}</span>
-                <span className={styles.youTag}>(You)</span>
-              </div>
-              <div className={styles.meMeta}>
-                <CardsCountIcon />
-                <span>
-                  {orderedHand.length} {orderedHand.length === 1 ? 'card' : 'cards'}
-                  {mePlayer?.rank !== null && mePlayer?.rank !== undefined
-                    ? ` · #${mePlayer.rank}`
-                    : ''}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {location && (
-            <span
-              className={styles.locateNotice}
-              data-busy={Boolean(activeSelectedHand.length || activeSelectedBoard || selection)}
-              role="status"
+      {game.spectatorHands ? (
+        <SpectatorHands room={room} message={location?.message} />
+      ) : (
+        <section
+          className={`${styles.handRail} ${phase === 'spotlight' ? styles.handRailSpotlight : ''}`}
+          data-turn-cue={isMyTurn ? phase : undefined}
+          ref={handRailRef}
+          aria-label="Your hand"
+        >
+          <HandSpotlight phase={phase} />
+          <div className={styles.handHeader}>
+            {/* Left: Local player avatar, name & card count */}
+            <div
+              className={styles.meBlock}
+              aria-current={game.active === room.me ? 'step' : undefined}
             >
-              {location.message}
-            </span>
-          )}
+              <div className={styles.avatar} aria-hidden="true">
+                {mePlayer && <PlayerAvatar player={mePlayer} />}
+                {mePlayer && mePlayer.id === room.host && (
+                  <span className={styles.hostCrown} title="Host">
+                    <Crown size={10} strokeWidth={2.4} />
+                  </span>
+                )}
+              </div>
+              <div className={styles.meText}>
+                <div className={styles.meName}>
+                  <span>{mePlayer?.name ?? 'You'}</span>
+                  <span className={styles.youTag}>(You)</span>
+                </div>
+                <div className={styles.meMeta}>
+                  <CardsCountIcon />
+                  <span>
+                    {orderedHand.length} {orderedHand.length === 1 ? 'card' : 'cards'}
+                    {mePlayer?.rank !== null && mePlayer?.rank !== undefined
+                      ? ` · #${mePlayer.rank}`
+                      : ''}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-          {/* Center: Selection indicator & 3-card Play / Split off controls */}
-          <div className={styles.selectionBar} role="status" aria-live="polite">
-            {selection && selection.ids.size > 0 && (
-              <span className={styles.selText}>
-                <span>
-                  {selection.ids.size} {selection.ids.size === 1 ? 'stack' : 'stacks'} selected
-                </span>
-                <button
-                  type="button"
-                  className={styles.clearBtn}
-                  onClick={clearStacks}
-                  aria-label="Clear stack selection"
-                >
-                  <X size={14} strokeWidth={2.4} />
-                </button>
+            {location && (
+              <span
+                className={styles.locateNotice}
+                data-busy={Boolean(activeSelectedHand.length || activeSelectedBoard || selection)}
+                role="status"
+              >
+                {location.message}
               </span>
             )}
-            {activeSelectedHand.length > 0 && (
-              <>
-                <span className={styles.selText}>
-                  <span>{activeSelectedHand.length} selected</span>
-                  <button
-                    type="button"
-                    className={styles.clearBtn}
-                    onClick={clearSelection}
-                    aria-label="Clear selection"
-                    title="Clear selection"
-                  >
-                    <X size={14} strokeWidth={2.4} />
-                  </button>
-                </span>
-                {controls.showPlayMeld && (
-                  <button
-                    type="button"
-                    className={styles.playMeldBtn}
-                    onClick={handlePlayMeld}
-                    disabled={!controls.canPlayMeld}
-                  >
-                    <ArrowUp size={15} strokeWidth={2.4} aria-hidden="true" />
-                    <span>Play</span>
-                  </button>
-                )}
-              </>
-            )}
 
-            {activeSelectedHand.length === 0 && activeSelectedBoard && (
-              <>
+            {/* Center: Selection indicator & 3-card Play / Split off controls */}
+            <div className={styles.selectionBar} role="status" aria-live="polite">
+              {selection && selection.ids.size > 0 && (
                 <span className={styles.selText}>
                   <span>
-                    {selectedBoardCount} {selectedBoardCount === 1 ? 'card' : 'cards'} picked
+                    {selection.ids.size} {selection.ids.size === 1 ? 'stack' : 'stacks'} selected
                   </span>
                   <button
                     type="button"
                     className={styles.clearBtn}
-                    onClick={clearSelection}
-                    aria-label="Cancel selection"
-                    title="Cancel selection"
+                    onClick={clearStacks}
+                    aria-label="Clear stack selection"
                   >
                     <X size={14} strokeWidth={2.4} />
                   </button>
                 </span>
-                {activeSelectedBoard.cardIndex > 0 && (
-                  <button
-                    type="button"
-                    className={styles.splitActionBtn}
-                    onClick={handleSplitSelectedOff}
-                  >
-                    <Scissors size={13} strokeWidth={2.2} aria-hidden="true" />
-                    <span>Split off</span>
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Right: Sort by Rank | Suit */}
-          <div className={styles.sortCluster}>
-            <span className={styles.sortLabel}>Sort by</span>
-            <div className={styles.sortGroup} role="group" aria-label="Sort hand">
-              <button
-                type="button"
-                className={[styles.sortBtn, sortMode === 'rank' ? handStyles.activeSort : ''].join(
-                  ' ',
-                )}
-                aria-pressed={sortMode === 'rank'}
-                onClick={sortRank}
-              >
-                <ArrowDownWideNarrow size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Rank</span>
-              </button>
-              <button
-                type="button"
-                className={[styles.sortBtn, sortMode === 'suit' ? handStyles.activeSort : ''].join(
-                  ' ',
-                )}
-                aria-pressed={sortMode === 'suit'}
-                onClick={sortSuit}
-              >
-                <span>Suit</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Hand Cards Stage */}
-        <div
-          className={styles.handStage}
-          ref={handStageRef}
-          style={{
-            overflowX:
-              handLayout.step * (orderedHand.length - 1) + handLayout.cardWidth >
-              handStageSize.width + 1
-                ? 'auto'
-                : 'visible',
-          }}
-        >
-          {orderedHand.length === 0 ? (
-            <div className={styles.handEmpty}>
-              {mePlayer?.rank !== null && mePlayer?.rank !== undefined
-                ? `Finished #${mePlayer.rank}`
-                : 'No cards in hand'}
-            </div>
-          ) : (
-            orderedHand.map((cardId, idx) => {
-              const s = suitInfo(suit(cardId))
-              const isSelected = activeSelectedHand.includes(cardId)
-              const isGhostSource =
-                drag?.active === true && drag.kind === 'hand' && drag.cardId === cardId
-              const left = handLayout.startX + idx * handLayout.step
-
-              return (
-                <button
-                  key={cardId}
-                  type="button"
-                  ref={(el) => {
-                    if (el) handCardElsRef.current.set(cardId, el)
-                    else handCardElsRef.current.delete(cardId)
-                  }}
-                  data-card={cardId}
-                  data-drawn={drawnId === cardId || undefined}
-                  aria-label={cardAriaLabel(cardId)}
-                  aria-pressed={isSelected}
-                  className={[
-                    styles.handCard,
-                    drawnId === cardId ? handStyles.drawn : '',
-                    s.isRed ? styles.red : '',
-                    isSelected ? styles.handCardSelected : '',
-                    isGhostSource ? styles.handCardGhostSource : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{
-                    width: handLayout.cardWidth,
-                    height: handLayout.cardHeight,
-                    left,
-                    zIndex:
-                      isSelected || drawnId === cardId ? orderedHand.length + idx + 1 : idx + 1,
-                  }}
-                  onPointerDown={(e) => handleHandCardPointerDown(e, cardId, idx)}
-                  onClick={() => handleHandCardClick(cardId)}
-                >
-                  <HandCardFaceArt cardId={cardId} />
-                  {isSelected && (
-                    <span className={styles.handCheckBadge} aria-hidden="true">
-                      <Check size={13} strokeWidth={3} />
-                    </span>
+              )}
+              {activeSelectedHand.length > 0 && (
+                <>
+                  <span className={styles.selText}>
+                    <span>{activeSelectedHand.length} selected</span>
+                    <button
+                      type="button"
+                      className={styles.clearBtn}
+                      onClick={clearSelection}
+                      aria-label="Clear selection"
+                      title="Clear selection"
+                    >
+                      <X size={14} strokeWidth={2.4} />
+                    </button>
+                  </span>
+                  {controls.showPlayMeld && (
+                    <button
+                      type="button"
+                      className={styles.playMeldBtn}
+                      onClick={handlePlayMeld}
+                      disabled={!controls.canPlayMeld}
+                    >
+                      <ArrowUp size={15} strokeWidth={2.4} aria-hidden="true" />
+                      <span>Play</span>
+                    </button>
                   )}
-                </button>
-              )
-            })
-          )}
+                </>
+              )}
 
-          {/* Reorder insertion indicator bar inside hand */}
-          {drag?.active &&
-            drag.kind === 'hand' &&
-            drag.mode === 'reorder' &&
-            orderedHand.length > 1 && (
-              <span
-                className={styles.handReorderBar}
-                style={{
-                  height: handLayout.cardHeight - 8,
-                  left:
-                    drag.reorderIndex > drag.startIndex
-                      ? handLayout.startX +
-                        drag.reorderIndex * handLayout.step +
-                        handLayout.cardWidth +
-                        1
-                      : handLayout.startX + drag.reorderIndex * handLayout.step - 3,
-                }}
-                aria-hidden="true"
-              />
+              {activeSelectedHand.length === 0 && activeSelectedBoard && (
+                <>
+                  <span className={styles.selText}>
+                    <span>
+                      {selectedBoardCount} {selectedBoardCount === 1 ? 'card' : 'cards'} picked
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.clearBtn}
+                      onClick={clearSelection}
+                      aria-label="Cancel selection"
+                      title="Cancel selection"
+                    >
+                      <X size={14} strokeWidth={2.4} />
+                    </button>
+                  </span>
+                  {activeSelectedBoard.cardIndex > 0 && (
+                    <button
+                      type="button"
+                      className={styles.splitActionBtn}
+                      onClick={handleSplitSelectedOff}
+                    >
+                      <Scissors size={13} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Split off</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Right: Sort by Rank | Suit */}
+            <div className={styles.sortCluster}>
+              <span className={styles.sortLabel}>Sort by</span>
+              <div className={styles.sortGroup} role="group" aria-label="Sort hand">
+                <button
+                  type="button"
+                  className={[
+                    styles.sortBtn,
+                    sortMode === 'rank' ? handStyles.activeSort : '',
+                  ].join(' ')}
+                  aria-pressed={sortMode === 'rank'}
+                  onClick={sortRank}
+                >
+                  <ArrowDownWideNarrow size={14} strokeWidth={2} aria-hidden="true" />
+                  <span>Rank</span>
+                </button>
+                <button
+                  type="button"
+                  className={[
+                    styles.sortBtn,
+                    sortMode === 'suit' ? handStyles.activeSort : '',
+                  ].join(' ')}
+                  aria-pressed={sortMode === 'suit'}
+                  onClick={sortSuit}
+                >
+                  <span>Suit</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Hand Cards Stage */}
+          <div
+            className={styles.handStage}
+            ref={handStageRef}
+            style={{
+              overflowX:
+                handLayout.step * (orderedHand.length - 1) + handLayout.cardWidth >
+                handStageSize.width + 1
+                  ? 'auto'
+                  : 'visible',
+            }}
+          >
+            {orderedHand.length === 0 ? (
+              <div className={styles.handEmpty}>
+                {mePlayer?.rank !== null && mePlayer?.rank !== undefined
+                  ? `Finished #${mePlayer.rank}`
+                  : 'No cards in hand'}
+              </div>
+            ) : (
+              orderedHand.map((cardId, idx) => {
+                const s = suitInfo(suit(cardId))
+                const isSelected = activeSelectedHand.includes(cardId)
+                const isGhostSource =
+                  drag?.active === true && drag.kind === 'hand' && drag.cardId === cardId
+                const left = handLayout.startX + idx * handLayout.step
+
+                return (
+                  <button
+                    key={cardId}
+                    type="button"
+                    ref={(el) => {
+                      if (el) handCardElsRef.current.set(cardId, el)
+                      else handCardElsRef.current.delete(cardId)
+                    }}
+                    data-card={cardId}
+                    data-drawn={drawnId === cardId || undefined}
+                    aria-label={cardAriaLabel(cardId)}
+                    aria-pressed={isSelected}
+                    className={[
+                      styles.handCard,
+                      drawnId === cardId ? handStyles.drawn : '',
+                      s.isRed ? styles.red : '',
+                      isSelected ? styles.handCardSelected : '',
+                      isGhostSource ? styles.handCardGhostSource : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{
+                      width: handLayout.cardWidth,
+                      height: handLayout.cardHeight,
+                      left,
+                      zIndex:
+                        isSelected || drawnId === cardId ? orderedHand.length + idx + 1 : idx + 1,
+                    }}
+                    onPointerDown={(e) => handleHandCardPointerDown(e, cardId, idx)}
+                    onClick={() => handleHandCardClick(cardId)}
+                  >
+                    <HandCardFaceArt cardId={cardId} />
+                    {isSelected && (
+                      <span className={styles.handCheckBadge} aria-hidden="true">
+                        <Check size={13} strokeWidth={3} />
+                      </span>
+                    )}
+                  </button>
+                )
+              })
             )}
-        </div>
-      </section>
+
+            {/* Reorder insertion indicator bar inside hand */}
+            {drag?.active &&
+              drag.kind === 'hand' &&
+              drag.mode === 'reorder' &&
+              orderedHand.length > 1 && (
+                <span
+                  className={styles.handReorderBar}
+                  style={{
+                    height: handLayout.cardHeight - 8,
+                    left:
+                      drag.reorderIndex > drag.startIndex
+                        ? handLayout.startX +
+                          drag.reorderIndex * handLayout.step +
+                          handLayout.cardWidth +
+                          1
+                        : handLayout.startX + drag.reorderIndex * handLayout.step - 3,
+                  }}
+                  aria-hidden="true"
+                />
+              )}
+          </div>
+        </section>
+      )}
 
       {layer}
 
