@@ -3,6 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Group, RoomView } from '@thodjod/shared'
 import { HistoryDialog, locateHistoryEntry, type HistoryEntry } from './HistoryDialog'
+import {
+  countHistoryCategories,
+  matchesHistoryFilter,
+  resolveEntryKind,
+  resolveHistoryItems,
+} from './historyModel'
 
 const cardId = (rank: number, suit: number, deck = 0) => deck * 52 + suit * 13 + (rank - 1)
 
@@ -23,7 +29,7 @@ function makeRoom(
     players: [
       {
         id: 'p1',
-        name: 'Alex',
+        name: 'Alex Morgan',
         avatar: 'fox',
         color: '#efc68e',
         connected: true,
@@ -32,12 +38,21 @@ function makeRoom(
       },
       {
         id: 'p2',
-        name: 'Maya',
+        name: 'Maya Chen',
         avatar: 'bear',
         color: '#eab2a2',
         connected: true,
         count: 10,
         rank: null,
+      },
+      {
+        id: 'p3',
+        name: 'Sam Rivera',
+        avatar: 'frog',
+        color: '#a9d3bf',
+        connected: true,
+        count: 0,
+        rank: 1,
       },
     ],
     history,
@@ -63,10 +78,12 @@ describe('locateHistoryEntry', () => {
   it('returns null for plain, draw, legacy, or empty card entries', () => {
     const board: Group[] = [{ x: 20, y: 20, cards: [cardId(1, 0), cardId(2, 0), cardId(3, 0)] }]
 
-    expect(locateHistoryEntry({ at: 1000, text: 'Alex joined' }, board)).toBeNull()
-    expect(locateHistoryEntry({ at: 2000, text: 'Alex drew a card' }, board)).toBeNull()
-    expect(locateHistoryEntry({ at: 3000, text: 'Alex played a card' }, board)).toBeNull()
-    expect(locateHistoryEntry({ at: 4000, text: 'Alex played', cards: [] }, board)).toBeNull()
+    expect(locateHistoryEntry({ at: 1000, text: 'Alex Morgan joined' }, board)).toBeNull()
+    expect(locateHistoryEntry({ at: 2000, text: 'Alex Morgan drew a card' }, board)).toBeNull()
+    expect(locateHistoryEntry({ at: 3000, text: 'Alex Morgan played a card' }, board)).toBeNull()
+    expect(
+      locateHistoryEntry({ at: 4000, text: 'Alex Morgan played', cards: [] }, board),
+    ).toBeNull()
     expect(
       locateHistoryEntry({ at: 5000, text: 'Invalid', cards: [-1, 156, 1.5] }, board),
     ).toBeNull()
@@ -82,7 +99,7 @@ describe('locateHistoryEntry', () => {
     const single = locateHistoryEntry(
       {
         at: 10_000,
-        text: 'Maya played 4♠',
+        text: 'Maya Chen played 4♠',
         cards: [fourS],
         groups: [[aS, twoS, threeS, fourS]],
       },
@@ -104,7 +121,7 @@ describe('locateHistoryEntry', () => {
     const meld = locateHistoryEntry(
       {
         at: 20_000,
-        text: 'Alex played 7♠, 7♥, 7♣',
+        text: 'Alex Morgan played 7♠, 7♥, 7♣',
         cards: [sevenS, sevenH, sevenC],
         groups: [[sevenS, sevenH, sevenC]],
       },
@@ -123,7 +140,7 @@ describe('locateHistoryEntry', () => {
     const threeDeck1 = cardId(3, 0, 1)
     const entry: HistoryEntry = {
       at: 10_000,
-      text: 'Alex played 3♠',
+      text: 'Alex Morgan played 3♠',
       cards: [threeDeck0],
       groups: [[cardId(1, 0, 0), cardId(2, 0, 0), threeDeck0]],
     }
@@ -162,7 +179,7 @@ describe('locateHistoryEntry', () => {
     const fourS = cardId(4, 0, 0)
     const entry: HistoryEntry = {
       at: 10_000,
-      text: 'Alex played A♠, 2♠, 3♠',
+      text: 'Alex Morgan played A♠, 2♠, 3♠',
       cards: [aS, twoS, threeS],
       groups: [[aS, twoS, threeS]],
     }
@@ -193,7 +210,7 @@ describe('locateHistoryEntry', () => {
     const c3 = cardId(12, 1, 0)
     const entry: HistoryEntry = {
       at: 10_000,
-      text: 'Sam played 10♥, J♥, Q♥',
+      text: 'Sam Rivera played 10♥, J♥, Q♥',
       cards: [c1, c2, c3],
       groups: [[c1, c2, c3]],
     }
@@ -227,6 +244,118 @@ describe('locateHistoryEntry', () => {
   })
 })
 
+describe('historyModel classification and filtering', () => {
+  it('classifies structured kinds and server-text fallbacks accurately', () => {
+    expect(resolveEntryKind({ at: 1, text: 'Game started' })).toBe('system')
+    expect(resolveEntryKind({ at: 2, text: 'Alex Morgan joined' })).toBe('system')
+    expect(resolveEntryKind({ at: 3, text: 'Maya Chen drew a card' })).toBe('draw')
+    expect(
+      resolveEntryKind({
+        at: 4,
+        text: 'Maya Chen drew a card — starting board restored',
+      }),
+    ).toBe('draw')
+    expect(resolveEntryKind({ at: 5, text: 'The draw pile is empty' })).toBe('draw')
+    expect(resolveEntryKind({ at: 6, text: 'Alex Morgan drew automatically' })).toBe('auto')
+    expect(resolveEntryKind({ at: 7, text: 'Alex Morgan was skipped and drew a card' })).toBe(
+      'skip',
+    )
+    expect(resolveEntryKind({ at: 8, text: 'Alex Morgan played a card' })).toBe('play')
+    expect(resolveEntryKind({ at: 9, text: 'Custom text', kind: 'skip' })).toBe('skip')
+  })
+
+  it('resolves actors, turns, places, and filter counts across structured and legacy entries', () => {
+    const tenS = cardId(10, 0, 0)
+    const jackS = cardId(11, 0, 0)
+    const queenS = cardId(12, 0, 0)
+    const sevenD = cardId(7, 3, 0)
+
+    const room = makeRoom(
+      [
+        { at: 10_000, text: 'Game started' },
+        { at: 20_000, text: 'Maya Chen drew a card', turn: 1, kind: 'draw', playerId: 'p2' },
+        {
+          at: 30_000,
+          text: 'Alex Morgan played 7♦',
+          cards: [sevenD],
+          groups: [[cardId(5, 3, 0), cardId(6, 3, 0), sevenD]],
+          turn: 2,
+          kind: 'play',
+          playerId: 'p1',
+        },
+        {
+          at: 40_000,
+          text: 'Maya Chen was skipped and drew a card',
+          turn: 3,
+          kind: 'skip',
+          playerId: 'p2',
+        },
+        {
+          at: 50_000,
+          text: 'Sam Rivera played 10♠, J♠, Q♠',
+          cards: [tenS, jackS, queenS],
+          groups: [[tenS, jackS, queenS]],
+          turn: 4,
+          kind: 'play',
+          playerId: 'p3',
+          place: 1,
+        },
+        { at: 50_000, text: 'Sam Rivera placed #1', place: 1, playerId: 'p3' },
+      ],
+      [{ x: 20, y: 20, cards: [tenS, jackS, queenS] }],
+    )
+
+    const items = resolveHistoryItems(room.history, room.game!.board, room.players, room.me)
+    expect(items).toHaveLength(5)
+
+    // Latest first: T4 winning play
+    expect(items[0]).toMatchObject({
+      kind: 'play',
+      turn: 4,
+      place: 1,
+      isMe: false,
+      actorName: 'Sam Rivera',
+      actionText: 'Played final 3-card set · finished 1st',
+    })
+
+    // T3 skipped turn
+    expect(items[1]).toMatchObject({
+      kind: 'skip',
+      turn: 3,
+      actionText: 'Timed out · skipped turn',
+      subNote: 'Auto-drew 1 card (private)',
+    })
+
+    // T2 single-card play by me
+    expect(items[2]).toMatchObject({
+      kind: 'play',
+      turn: 2,
+      isMe: true,
+      actionText: 'Played 1 card to a set',
+    })
+
+    // T1 manual draw
+    expect(items[3]).toMatchObject({
+      kind: 'draw',
+      turn: 1,
+      actionText: 'Drew 1 card from pile',
+      subNote: 'Private draw',
+    })
+
+    // System event
+    expect(items[4]).toMatchObject({
+      kind: 'system',
+      turn: undefined,
+      actionText: 'Game started',
+    })
+
+    const counts = countHistoryCategories(items)
+    expect(counts).toEqual({ all: 5, plays: 2, draws: 2, turns: 4 })
+    expect(items.filter((i) => matchesHistoryFilter(i, 'plays'))).toHaveLength(2)
+    expect(items.filter((i) => matchesHistoryFilter(i, 'draws'))).toHaveLength(2)
+  })
+})
+
 describe('HistoryDialog rendering', () => {
   it('renders empty state when there is no history', () => {
     const html = renderToStaticMarkup(
@@ -241,7 +370,7 @@ describe('HistoryDialog rendering', () => {
     expect(html).toContain('No moves yet.')
   })
 
-  it('renders clickable buttons only for plays with cards and keeps plain/draw entries unclickable without leaking private hand', () => {
+  it('renders editorial ledger structure, filter tabs, badges, locate/replay buttons, and preserves e2e text without leaking private hand', () => {
     const aS = cardId(1, 0, 0)
     const twoS = cardId(2, 0, 0)
     const threeS = cardId(3, 0, 0)
@@ -249,20 +378,28 @@ describe('HistoryDialog rendering', () => {
 
     const room = makeRoom(
       [
-        { at: 10_000, text: 'Alex joined' },
-        { at: 20_000, text: 'Alex played a card' },
-        { at: 30_000, text: 'Maya drew a card' },
+        { at: 10_000, text: 'Alex Morgan joined' },
+        { at: 20_000, text: 'Alex Morgan played a card' },
+        { at: 30_000, text: 'Maya Chen drew a card', replayTurn: 2 },
         {
           at: 40_000,
-          text: 'Alex played A♠, 2♠, 3♠',
+          text: 'Alex Morgan played A♠, 2♠, 3♠',
           cards: [aS, twoS, threeS],
           groups: [[aS, twoS, threeS]],
+          turn: 3,
+          kind: 'play',
+          playerId: 'p1',
+          replayTurn: 3,
         },
         {
           at: 50_000,
-          text: 'Maya played 9♣',
+          text: 'Sam Rivera played 9♣',
           cards: [cardId(9, 2, 1)],
           groups: [[cardId(8, 2, 1), cardId(9, 2, 1), cardId(10, 2, 1)]],
+          turn: 4,
+          kind: 'play',
+          playerId: 'p3',
+          place: 1,
         },
       ],
       [{ x: 20, y: 20, cards: [aS, twoS, threeS] }],
@@ -272,22 +409,42 @@ describe('HistoryDialog rendering', () => {
     const html = renderToStaticMarkup(
       createElement(HistoryDialog, {
         room,
+        replay: async () => null,
         onClose: () => {},
         onLocate: () => {},
       }),
     )
 
-    // Close button + 2 clickable play entries = 3 buttons total (plain/legacy/draw entries are NOT buttons)
-    const buttonCount = html.match(/<button\b/g)?.length ?? 0
-    expect(buttonCount).toBe(3)
+    // Header & filter tabs
+    expect(html).toContain('4 turns · Latest first')
+    expect(html).toContain('Click Locate to highlight sets')
+    expect(html).toContain('role="tablist"')
+    expect(html).toContain('Plays')
+    expect(html).toContain('Draws')
 
-    expect(html).toContain('Alex joined')
-    expect(html).toContain('Alex played a card')
-    expect(html).toContain('Maya drew a card')
-    expect(html).toContain('Alex played A♠, 2♠, 3♠')
-    expect(html).toContain('Locate')
-    expect(html).toContain('Maya played 9♣')
+    // Turn gutter & editorial copy (using set/sets)
+    expect(html).toContain('T4')
+    expect(html).toContain('T3')
+    expect(html).toContain('T2')
+    expect(html).toContain('1st')
+    expect(html).toContain('You')
+    expect(html).toContain('Played final card to a set · finished 1st')
+    expect(html).toContain('Played a 3-card set')
+    expect(html).toContain('Drew 1 card from pile')
+    expect(html).toContain('Private draw')
     expect(html).toContain('Not on board')
+    expect(html).toContain('Alex Morgan joined')
+    expect(html).toContain('Played a card')
+
+    expect(html).toContain('Maya Chen')
+    expect(html).toMatch(/<button[^>]*>[^]*A♠[^]*2♠[^]*3♠[^]*<\/button>/)
+    expect(html).toMatch(/<button[^>]*>[^]*9♣[^]*<\/button>/)
+    expect(html).toContain('Locate')
+    expect(html).toContain('Replay')
+
+    // No button should have "drew" text
+    const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
+    expect(buttons.some((b) => /drew/i.test(b))).toBe(false)
 
     // Private hand card K♦ must never appear in history output
     expect(html).not.toContain('K♦')
