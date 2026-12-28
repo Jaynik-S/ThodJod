@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+export const TIME_EXTENSIONS = 3
 export const TOTAL_CARDS = 156
 export const DEFAULT_HAND_SIZE = 16
 export const MIN_HAND_SIZE = 3
@@ -108,6 +109,7 @@ const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('transfer'), id }),
   z.strictObject({ type: z.literal('remove'), id }),
   z.strictObject({ type: z.literal('timer'), timer }),
+  z.strictObject({ type: z.literal('extend') }),
   z.strictObject({ type: z.literal('skip') }),
   z.strictObject({ type: z.literal('end') }),
   z.strictObject({ type: z.literal('leave') }),
@@ -139,10 +141,22 @@ export type RoomView = {
     count: number
     rank: number | null
   }[]
-  history: { at: number; text: string; cards?: number[]; groups?: number[][]; replayTurn?: number }[]
+  history: {
+    at: number
+    text: string
+    cards?: number[]
+    groups?: number[][]
+    replayTurn?: number
+    playerId?: string
+    turn?: number
+    kind?: 'play' | 'draw' | 'auto' | 'skip'
+    place?: number
+  }[]
   game: null | {
     board: Group[]
     hand: number[]
+    spectatorHands?: Record<string, number[]>
+    extensionsLeft?: number
     active: string | null
     turn: number
     turnStartedAt?: number

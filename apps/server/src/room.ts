@@ -10,6 +10,7 @@ import {
 } from '@thodjod/game-engine'
 import {
   avatars,
+  TIME_EXTENSIONS,
   DEFAULT_HAND_SIZE,
   maxHandSize,
   MIN_HAND_SIZE,
@@ -51,6 +52,7 @@ export type Room = {
   game: Game | null
   gameStartedAt?: number
   gameEndedAt?: number
+  extensionsLeft?: Record<string, number>
   deadline: number | null
   history: RoomView['history']
   replayDraft?: ReplayDraft
@@ -164,10 +166,22 @@ function updateGame(
     // so a failed commit cannot change the previous room's draw history.
     r.draws = { ...r.draws, [id]: [...(r.draws?.[id] ?? []), draw] }
   }
-  if (entry) log(r, now, entry)
+  if (entry && typeof entry !== 'string' && previous?.active) {
+    const playerId = previous.active
+    const place =
+      entry.kind === 'play' && !g.hands[playerId]?.length
+        ? g.placements.find((p) => p.id === playerId)?.rank
+        : undefined
+    log(r, now, { ...entry, playerId, turn: previous.turn, ...(place && { place }) })
+  } else if (entry) log(r, now, entry)
   for (const place of g.placements.slice(previous?.placements.length ?? 0)) {
     const player = r.players.find((p) => p.id === place.id)
-    if (player) log(r, now, player.name + ' placed #' + place.rank)
+    if (player)
+      log(r, now, {
+        text: player.name + ' placed #' + place.rank,
+        playerId: player.id,
+        place: place.rank,
+      })
   }
   if (!g.active || previous?.turn !== g.turn) delete r.replayDraft
   r.game = g
@@ -187,7 +201,13 @@ function forceDraw(r: Room, g: Game, now: number, skipped: boolean) {
   const name = r.players.find((s) => s.id === g.active)!.name
   const text = name + (skipped ? ' was skipped and drew a card' : ' drew automatically')
   const next = autoDraw(g, now)
-  updateGame(r, next, now, drawEntry(r, g, next, text), true)
+  updateGame(
+    r,
+    next,
+    now,
+    { ...drawEntry(r, g, next, text), kind: skipped ? 'skip' : 'auto' },
+    true,
+  )
 }
 function checkDeal(r: Room, size: number) {
   requireRule(
@@ -237,6 +257,7 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       // Keep disconnected seats so their existing resume tokens still work.
       r.players = r.players.filter((seat) => seat.digest !== '')
       r.game = null
+      delete r.extensionsLeft
       delete r.gameStartedAt
       delete r.gameEndedAt
       r.deadline = null
@@ -298,6 +319,16 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       log(r, now, target.name + ' was removed')
       break
     }
+    case 'extend': {
+      requireRule(g?.active === actor, 'It is not your turn.')
+      requireRule(r.timer.mode !== 'off' && r.deadline !== null, 'The turn timer is off.')
+      requireRule(r.timer.mode !== 'auto' || now < r.deadline, 'The turn timer has expired.')
+      const left = r.extensionsLeft?.[actor] ?? TIME_EXTENSIONS
+      requireRule(left > 0, 'No time extensions left.')
+      r.extensionsLeft = { ...r.extensionsLeft, [actor]: left - 1 }
+      setTimer(r, now)
+      break
+    }
     case 'skip': {
       host()
       requireRule(g?.active, 'There is no active turn to skip.')
@@ -324,7 +355,10 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
         )
       }
       if (a.type === 'draw') {
-        updateGame(r, next, now, drawEntry(r, g, next, p.name + ' drew a card'))
+        updateGame(r, next, now, {
+          ...drawEntry(r, g, next, p.name + ' drew a card'),
+          kind: 'draw',
+        })
         break
       }
       const entry =
@@ -334,7 +368,12 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
             ? playedEntry(p.name, a.cards, next.board)
             : undefined
       const replayTurn = recordTurn(r, g, next, a.type)
-      updateGame(r, next, now, entry && replayTurn ? { ...entry, replayTurn } : entry)
+      updateGame(
+        r,
+        next,
+        now,
+        entry && { ...entry, kind: 'play', ...(replayTurn && { replayTurn }) },
+      )
     }
   }
   r.recent.push(key)
@@ -367,6 +406,24 @@ export function tick(r: Room, now: number) {
 }
 export function view(r: Room, me: string, now: number): RoomView {
   const g = r.game
+  const placed = g ? new Set(g.placements.map((p) => p.id)) : null
+  let spectatorHands: Record<string, number[]> | undefined
+  if (
+    g &&
+    g.active !== null &&
+    g.active !== me &&
+    placed?.has(me) &&
+    r.players.some((p) => p.id === me) &&
+    g.hands[me]?.length === 0
+  ) {
+    const hands: Record<string, number[]> = {}
+    for (const p of r.players) {
+      if (placed.has(p.id)) continue
+      const cards = g.hands[p.id]
+      if (cards && cards.length > 0) hands[p.id] = cards.slice()
+    }
+    if (Object.keys(hands).length > 0) spectatorHands = hands
+  }
   return {
     code: r.code,
     version: r.version,
@@ -391,6 +448,7 @@ export function view(r: Room, me: string, now: number): RoomView {
     game: g && {
       board: g.board,
       hand: g.hands[me] ?? [],
+      ...(spectatorHands ? { spectatorHands } : {}),
       active: g.active,
       turn: g.turn,
       turnStartedAt: g.startedAt,
@@ -398,6 +456,7 @@ export function view(r: Room, me: string, now: number): RoomView {
       dirty: g.undo.length > 0,
       valid: validBoard(g.board),
       pileCount: g.pile.length,
+      extensionsLeft: r.extensionsLeft?.[me] ?? TIME_EXTENSIONS,
       deadline: r.deadline,
       skipAt: skipAt(r),
     },

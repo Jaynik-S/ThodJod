@@ -79,7 +79,14 @@ it('archives only public rearrangements on manual draw and expires them with the
   const { r, a, act, move } = fixture()
   move(55)
   act({ type: 'draw' })
-  expect(r.history.at(-1)).toEqual({ at: 1, text: 'Alex drew a card', replayTurn: 1 })
+  expect(r.history.at(-1)).toEqual({
+    at: 1,
+    text: 'Alex drew a card',
+    replayTurn: 1,
+    playerId: a,
+    turn: 1,
+    kind: 'draw',
+  })
   expect(r.replays![1]).toEqual({
     start: [{ x: 0, y: 0, cards: [0, 1, 2] }],
     changes: [{ removed: [0], added: [[0, { x: 55, y: 0, cards: [0, 1, 2] }]] }],
@@ -93,7 +100,7 @@ it('archives only public rearrangements on manual draw and expires them with the
 })
 
 it('commits valid edits, discards rolled back invalid edits on timeout, and handles legacy mid-turn drafts', () => {
-  const { r, move, act } = fixture()
+  const { r, b, move, act } = fixture()
   act({ type: 'timer', timer: { seconds: 5, mode: 'auto' } })
   move(101)
   tick(r, 5002)
@@ -112,6 +119,9 @@ it('commits valid edits, discards rolled back invalid edits on timeout, and hand
   expect(r.replays![2]).toBeUndefined()
   expect(r.history.at(-1)).toEqual({
     at: 10004,
+    playerId: b,
+    turn: 2,
+    kind: 'auto',
     text: 'Maya drew automatically — starting board restored',
   })
   move(102)
