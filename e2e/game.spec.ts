@@ -299,6 +299,32 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   await guest.reload()
   await expect(cue).toHaveAttribute('data-phase', 'settled')
   await guest.screenshot({ path: test.info().outputPath('settled.png') })
+
+  // Check the lifted cards and their corner badges against the controls and scroll clip.
+  const cards = hand.locator('[data-card]')
+  for (const index of [2, 3, 4]) await cards.nth(index).click()
+  for (const [width, height] of [[1440, 900], [1024, 700], [375, 667]]) {
+    await guest.setViewportSize({ width, height })
+    await cards.nth(3).hover()
+    await expect(hand.getByRole('heading', { name: 'Your turn' })).toBeInViewport({ ratio: 1 })
+    const selected = hand.locator('[data-card][aria-pressed="true"]')
+    const clearance = await selected.evaluateAll(async (els) => {
+      const animations = els.flatMap((el) => el.getAnimations())
+      await Promise.allSettled(animations.map((animation) => animation.finished))
+      return els.map((el) => {
+        const stage = el.parentElement!
+        const controls = stage.previousElementSibling!.getBoundingClientRect()
+        const clip =
+          getComputedStyle(stage).overflowY === 'visible' ? 0 : stage.getBoundingClientRect().top
+        const badge = el.lastElementChild!.getBoundingClientRect()
+        const top = Math.min(el.getBoundingClientRect().top - 3, badge.top)
+        return top - Math.max(controls.bottom, clip)
+      })
+    })
+    expect(clearance).toHaveLength(3)
+    expect(Math.min(...clearance)).toBeGreaterThanOrEqual(0)
+  }
+  await hand.getByRole('button', { name: 'Clear selection' }).click()
   await draw(guest).click()
   await expect(cue).toHaveCount(0)
   await host.close()

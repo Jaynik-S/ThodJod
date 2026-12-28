@@ -367,10 +367,10 @@
   background: var(--rail-bg);
   border-top: 1px solid var(--rail-border);
   color: var(--rail-ink);
-  padding: 7px clamp(12px, 2vw, 32px) 10px;
+  padding: 6px clamp(12px, 2vw, 32px) 8px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 9px;
   position: relative;
   z-index: 5;
   transition:
@@ -659,11 +659,17 @@
 .handStage {
   position: relative;
   width: 100%;
-  height: clamp(108px, 15dvh, 132px);
+  height: clamp(104px, 13.5dvh, 122px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   scrollbar-width: thin;
+}
+
+/* Horizontal scroll clips vertical overflow too. Keep the lift inside the scrollport. */
+.handStageScrollable {
+  overflow-x: auto;
+  min-height: 122px;
 }
 
 .handEmpty {
@@ -701,7 +707,7 @@
 }
 
 .handCardSelected {
-  transform: translateY(-14px);
+  transform: translateY(-10px);
   outline: 3px solid var(--rail-accent);
   box-shadow:
     0 12px 22px rgba(0, 0, 0, 0.24),
@@ -726,7 +732,7 @@
 }
 
 .handCardSelected:hover {
-  transform: translateY(-16px);
+  transform: translateY(-11px);
 }
 
 .handCardGhostSource {
@@ -742,8 +748,8 @@
 
 .handCheckBadge {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: -4px;
+  right: -4px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -807,8 +813,7 @@
 
 @media (max-width: 760px) {
   .handRail {
-    padding: 6px 10px 8px;
-    gap: 10px;
+    padding: 6px 10px 7px;
   }
 
   .handHeader {
@@ -823,14 +828,6 @@
 
   .selectionBar:empty {
     display: none;
-  }
-
-  .handStage {
-    height: 108px;
-  }
-
-  .handCardSelected {
-    transform: translateY(-10px);
   }
 }
 
@@ -853,8 +850,11 @@
 
 @media (max-width: 699px) {
   .handStage {
-    height: 104px;
-    padding-top: 12px;
+    height: 94px;
+  }
+
+  .handStageScrollable {
+    min-height: 102px;
   }
 }
 

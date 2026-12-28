@@ -408,9 +408,13 @@ describe('ThodJod table interaction logic', () => {
         computeHandReorderIndex(layout.startX + 5 * layout.step + layout.cardWidth / 2, 12, layout),
       ).toBe(5)
 
+      // Tightening the horizontal gap must preserve the vertical lift allowance.
+      expect(computeHandLayout(12, 950, 104).cardHeight).toBeLessThanOrEqual(96)
+
       // Narrow screen with 20 cards still fits without negative startX
       const crowded = computeHandLayout(20, 500, 120)
       expect(crowded.startX).toBe(0)
+      expect(computeHandLayout(20, 320, 102).startX).toBeGreaterThanOrEqual(5)
       expect(crowded.step).toBeGreaterThanOrEqual(22)
     })
 

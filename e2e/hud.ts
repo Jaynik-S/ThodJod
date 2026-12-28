@@ -65,6 +65,14 @@ export async function checkHudSizes(page: Page, name: string) {
       animations: 'disabled',
     })
   }
+  // At 320px the hand scrolls. Both ends need clearance for the 5px drawn ring.
+  const insets = await cards.evaluateAll((els) => {
+    const stage = els[0].parentElement!
+    const first = els[0] as HTMLElement
+    const last = els[els.length - 1] as HTMLElement
+    return [first.offsetLeft, stage.scrollWidth - last.offsetLeft - last.offsetWidth]
+  })
+  expect(Math.min(...insets)).toBeGreaterThanOrEqual(5)
   await cards.last().scrollIntoViewIfNeeded()
   await expect(cards.last()).toBeInViewport({ ratio: 1 })
 }

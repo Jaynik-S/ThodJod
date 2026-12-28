@@ -449,7 +449,7 @@ export function computeHandLayout(
   const tightGap = 6
   const fitW = Math.floor((safeW - (count - 1) * tightGap) / count)
   if (fitW >= minCardW) {
-    const cardWidth = fitW
+    const cardWidth = Math.min(fitW, maxCardW)
     const step = cardWidth + tightGap
     const total = cardWidth + (count - 1) * step
     return {
@@ -467,7 +467,8 @@ export function computeHandLayout(
     cardWidth,
     cardHeight: Math.round(cardWidth * 1.4),
     step,
-    startX: Math.max(0, (safeW - total) / 2),
+    // Leave room for the first card's selection outline and drawn ring when scrolling.
+    startX: total > safeW + 1 ? 6 : Math.max(0, (safeW - total) / 2),
   }
 }
 

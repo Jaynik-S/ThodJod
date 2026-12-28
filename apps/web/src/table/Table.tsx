@@ -246,6 +246,9 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
     [orderedHand.length, handStageSize.width, handStageSize.height],
   )
 
+  const handWidth = handLayout.step * (orderedHand.length - 1) + handLayout.cardWidth
+  const handScrolls = orderedHand.length > 0 && handWidth > handStageSize.width + 1
+
   // Observe board viewport width & hand stage dimensions
   useEffect(() => {
     const vp = boardViewportRef.current
@@ -1153,15 +1156,8 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
 
         {/* Hand Cards Stage */}
         <div
-          className={styles.handStage}
+          className={`${styles.handStage} ${handScrolls ? styles.handStageScrollable : ''}`}
           ref={handStageRef}
-          style={{
-            overflowX:
-              handLayout.step * (orderedHand.length - 1) + handLayout.cardWidth >
-              handStageSize.width + 1
-                ? 'auto'
-                : 'visible',
-          }}
         >
           {orderedHand.length === 0 ? (
             <div className={styles.handEmpty}>
@@ -1217,6 +1213,20 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                 </button>
               )
             })
+          )}
+
+          {/* Match the leading inset at the far end of the horizontal scroll range. */}
+          {handScrolls && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                width: handWidth + 2 * handLayout.startX,
+                height: 1,
+                pointerEvents: 'none',
+              }}
+            />
           )}
 
           {/* Reorder insertion indicator bar inside hand */}
