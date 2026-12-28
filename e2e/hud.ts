@@ -3,9 +3,12 @@ import { expect, test, type Page } from '@playwright/test'
 export async function checkFullscreen(page: Page) {
   const enter = page.getByRole('button', { name: 'Enter fullscreen' })
   const exit = page.getByRole('button', { name: 'Exit fullscreen' })
-  await expect(page.locator('header button[aria-label="History"] + button')).toHaveAccessibleName(
-    'Enter fullscreen',
-  )
+  await expect(
+    page.locator('header button[aria-label="History"] + div button'),
+  ).toHaveAccessibleName('Choose a theme')
+  await expect(
+    page.locator('header button[aria-label="History"] + div + button'),
+  ).toHaveAccessibleName('Enter fullscreen')
   await enter.click()
   await expect(exit).toBeVisible()
   await page.evaluate(() => document.exitFullscreen())

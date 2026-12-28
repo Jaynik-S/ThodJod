@@ -52,7 +52,7 @@
   flex-wrap: wrap;
 }
 .head {
-  background: var(--ink);
+  background: var(--header-bg);
   color: var(--cream);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -70,7 +70,8 @@
   max-width: min(220px, 30vw);
   min-width: 0;
   cursor: pointer;
-  background: var(--ink);
+  background: var(--header-bg);
+  color: var(--cream);
   border: 0;
   font-weight: 600;
   padding: 5px;
@@ -94,14 +95,14 @@
   opacity: 0.4;
 }
 .review button:enabled:hover {
-  background: #40231b12;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .head button {
   justify-self: start;
-  border: 1px solid #f9edda50;
+  border: 1px solid rgba(255, 255, 255, 0.3);
 }
 .head button:enabled:hover {
-  background: #f9edda18;
+  background: rgba(255, 255, 255, 0.14);
 }
 .head .exit {
   justify-self: end;
@@ -128,7 +129,7 @@
   font-weight: 500;
 }
 .review small {
-  background: #40231b0e;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   border-radius: 6px;
   padding: 3px 7px;
   color: var(--ink-muted);
@@ -149,8 +150,8 @@
   min-height: 125px;
   overflow: auto;
   overscroll-behavior: contain;
-  background: radial-gradient(ellipse 80% 72% at 50% 42%, #c59b7e, var(--clay) 52%, #b2876e);
-  box-shadow: inset 0 6px 24px #40231b22;
+  background: var(--table-gradient);
+  box-shadow: inset 0 6px 24px rgba(0, 0, 0, 0.16);
   padding: 14px 16px;
 }
 .surface {
@@ -175,9 +176,10 @@
   height: 94px;
   flex: none;
   overflow: hidden;
-  border: 1px solid #40231b30;
-  box-shadow: 0 2px 4px #40231b25;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
   background: var(--paper);
+  color: var(--ink);
 }
 .card[data-played],
 .card[data-current] {
@@ -187,7 +189,8 @@
 .empty {
   padding-top: 120px;
   text-align: center;
-  color: #40231baa;
+  color: var(--table-ink);
+  opacity: 0.78;
   font: italic 22px var(--font-serif);
 }
 .hand {
@@ -198,21 +201,23 @@
   padding: 22px 24px 12px;
   overflow-x: auto;
   gap: 7px;
+  background: var(--hand-bg);
+  color: var(--hand-ink);
 }
 .hand .card {
   position: relative;
 }
 .card[data-highlight] {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--hand-accent);
   outline-offset: 1px;
   background: #fff7d9;
   top: -8px;
-  box-shadow: 0 6px 12px #40231b38;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.24);
 }
 .controls {
   border-top: 1px solid var(--line-subtle);
   padding-block: 14px;
-  background: #fff7ea7a;
+  background: var(--surface-control);
 }
 .caption strong {
   font: 700 21px var(--font-serif);
@@ -224,7 +229,7 @@
   padding-inline: 18px;
 }
 .actions .primary:enabled:hover {
-  background: #90351f;
+  background: var(--accent-hover);
 }
 @media (max-width: 760px) {
   .head {

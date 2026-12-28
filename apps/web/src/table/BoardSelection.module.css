@@ -5,7 +5,7 @@
   border: 2px solid var(--paper);
   border-radius: 4px;
   background: rgba(255, 244, 211, 0.22);
-  box-shadow: 0 0 0 1px rgba(64, 35, 27, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
 .surface[data-selecting] {

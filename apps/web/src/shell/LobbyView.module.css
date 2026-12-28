@@ -64,7 +64,7 @@
 }
 
 .codeBtn:hover {
-  background: rgba(64, 35, 27, 0.06);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
 }
 
@@ -92,7 +92,7 @@
 }
 
 .ghostBtn:hover:not(:disabled) {
-  background: rgba(64, 35, 27, 0.06);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 .outlineBtn {
@@ -114,7 +114,7 @@
 
 .outlineBtn:hover:not(:disabled) {
   background: var(--paper);
-  border-color: rgba(64, 35, 27, 0.34);
+  border-color: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 
 .canvas {
@@ -124,13 +124,8 @@
   justify-content: center;
   align-items: center;
   padding: clamp(24px, 4.5vw, 52px) clamp(16px, 4vw, 48px);
-  background: radial-gradient(
-    ellipse 80% 72% at 50% 42%,
-    #c79e83 0%,
-    var(--clay) 52%,
-    #a67a5f 100%
-  );
-  box-shadow: inset 0 8px 18px rgba(56, 33, 21, 0.14);
+  background: var(--table-gradient);
+  box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.14);
   gap: 18px;
 }
 
@@ -162,7 +157,7 @@
   padding: 10px 14px;
   border-radius: 10px;
   background: var(--paper);
-  border: 1px solid rgba(185, 52, 36, 0.36);
+  border: 1px solid color-mix(in srgb, var(--red) 36%, transparent);
   color: var(--red);
   font-size: 13.5px;
   box-shadow: var(--shadow-soft);
@@ -184,7 +179,7 @@
 }
 
 .dismissBtn:hover {
-  background: rgba(185, 52, 36, 0.1);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
 }
 
 .layout {
@@ -197,7 +192,7 @@
 }
 
 .invite {
-  color: var(--ink);
+  color: var(--table-ink);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -211,7 +206,7 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink);
+  color: var(--table-ink);
 }
 
 .title {
@@ -220,12 +215,12 @@
   font-size: clamp(34px, 4.4vw, 54px);
   line-height: 1.06;
   letter-spacing: -0.025em;
-  color: var(--ink);
+  color: var(--table-ink);
 }
 
 .subtitle {
   font-size: 15.5px;
-  color: var(--ink);
+  color: var(--table-ink);
 }
 
 .codeRow {
@@ -240,7 +235,7 @@
   font-size: clamp(30px, 3.6vw, 40px);
   font-weight: 600;
   letter-spacing: 0.2em;
-  color: var(--ink);
+  color: var(--table-ink);
   line-height: 1;
 }
 
@@ -253,14 +248,14 @@
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--ink);
-  background: rgba(255, 250, 241, 0.14);
-  border: 1px solid rgba(255, 250, 241, 0.3);
+  color: var(--table-ink);
+  background: var(--table-chip-bg);
+  border: 1px solid var(--table-chip-border);
   transition: background-color 140ms ease;
 }
 
 .copyPill:hover {
-  background: rgba(255, 250, 241, 0.22);
+  background: var(--table-chip-hover);
 }
 
 .quickControls {
@@ -279,16 +274,16 @@
   border-radius: 9px;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--ink);
-  background: rgba(255, 250, 241, 0.35);
-  border: 1px solid rgba(255, 250, 241, 0.24);
+  color: var(--table-ink);
+  background: var(--table-chip-bg);
+  border: 1px solid var(--table-chip-border);
   transition:
     background-color 140ms ease,
     opacity 140ms ease;
 }
 
 .pillBtn:hover:not(:disabled) {
-  background: rgba(255, 250, 241, 0.55);
+  background: var(--table-chip-hover);
 }
 
 .pillBtn:disabled {
@@ -303,9 +298,9 @@
   padding: 0 13px;
   border-radius: 9px;
   font-size: 13.5px;
-  color: var(--ink);
-  background: rgba(255, 250, 241, 0.35);
-  border: 1px solid rgba(255, 250, 241, 0.18);
+  color: var(--table-ink);
+  background: var(--table-chip-bg);
+  border: 1px solid var(--table-chip-border);
 }
 
 .secondaryRow {
@@ -322,7 +317,7 @@
   gap: 6px;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--table-ink);
   padding: 4px 0;
   transition:
     color 140ms ease,
@@ -330,7 +325,7 @@
 }
 
 .textAction:hover:not(:disabled) {
-  color: var(--ink);
+  color: var(--table-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -342,7 +337,7 @@
 .card {
   background: var(--paper);
   color: var(--ink);
-  border: 1px solid rgba(64, 35, 27, 0.14);
+  border: 1px solid var(--line-subtle);
   border-radius: 16px;
   box-shadow: var(--shadow-card);
   padding: clamp(20px, 2.8vw, 28px);
@@ -402,7 +397,7 @@
   font-size: 15px;
   font-weight: 700;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgba(64, 35, 27, 0.08);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .avatarOffline {
@@ -478,7 +473,7 @@
 }
 
 .rowBtn:hover:not(:disabled) {
-  background: #ede0cc;
+  background: var(--cream-hover);
   border-color: var(--line-strong);
 }
 
@@ -488,13 +483,13 @@
 
 .rowBtnDanger {
   color: var(--red);
-  background: rgba(185, 52, 36, 0.07);
-  border-color: rgba(185, 52, 36, 0.22);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  border-color: color-mix(in srgb, var(--red) 24%, transparent);
 }
 
 .rowBtnDanger:hover:not(:disabled) {
-  background: rgba(185, 52, 36, 0.14);
-  border-color: rgba(185, 52, 36, 0.36);
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+  border-color: color-mix(in srgb, var(--red) 38%, transparent);
 }
 
 .cardFoot {
@@ -538,7 +533,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 2px 6px rgba(173, 65, 38, 0.24);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 26%, transparent);
   transition:
     background-color 140ms ease,
     transform 120ms ease,
@@ -546,7 +541,7 @@
 }
 
 .startBtn:hover:not(:disabled) {
-  background: #923620;
+  background: var(--accent-hover);
 }
 
 .startBtn:active:not(:disabled) {

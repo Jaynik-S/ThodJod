@@ -1,0 +1,346 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.trigger:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.trigger.triggerOpen,
+.trigger.triggerOpen:hover {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--header-bg);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: clamp(10px, 1.6vw, 28px);
+  z-index: 36;
+  width: min(396px, calc(100vw - 16px));
+  max-height: min(640px, calc(100dvh - 100% - 14px));
+  overflow-y: auto;
+  padding: 16px 16px 18px;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-subtle);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  white-space: normal;
+  user-select: none;
+}
+
+.popover :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.subtitle {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.wrap .closeBtn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.wrap .closeBtn:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+
+.wrap .option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+}
+
+.wrap .option:hover {
+  background: transparent;
+}
+
+.optionWide {
+  grid-column: 1 / -1;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-subtle);
+  background: var(--table-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 120ms ease;
+}
+
+.option:hover .preview {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.optionSelected .preview,
+.optionSelected:hover .preview {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.previewHeader {
+  display: block;
+  height: 11px;
+  background: var(--header-bg);
+}
+
+.previewTable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 6px;
+  background: radial-gradient(
+    ellipse 85% 80% at 50% 45%,
+    var(--table-light) 0%,
+    var(--table-bg) 100%
+  );
+}
+
+.optionWide .previewTable {
+  height: 44px;
+}
+
+.miniCards {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.miniCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 33px;
+  border-radius: 3.5px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 1.5px 3px rgba(0, 0, 0, 0.22),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.miniCardRed {
+  color: var(--red);
+}
+
+.miniRank {
+  font-size: 11px;
+}
+
+.miniSuit {
+  margin-top: 1px;
+  font-size: 10px;
+}
+
+.previewHand {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 15px;
+  padding: 0 8px;
+  background: var(--hand-bg);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.miniHand {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.miniHandCard {
+  display: block;
+  width: 11px;
+  height: 10px;
+  border-radius: 2px 2px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -0.5px 1.5px rgba(0, 0, 0, 0.16);
+}
+
+.optionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 20px;
+  padding: 0 2px;
+}
+
+.optionLabel {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.optionName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.optionSelected .optionName {
+  color: var(--accent);
+}
+
+.defaultTag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--paper);
+}
+
+@media (max-width: 720px) {
+  .popover {
+    left: auto;
+    right: 8px;
+    width: min(396px, calc(100vw - 16px));
+    padding: 14px 12px 14px;
+  }
+
+  .grid {
+    gap: 10px 8px;
+  }
+
+  .previewTable {
+    height: 46px;
+  }
+
+  .optionWide .previewTable {
+    height: 40px;
+  }
+
+  .miniHandCard {
+    width: 9px;
+  }
+}
+
+@media (max-width: 340px) {
+  .title {
+    font-size: 19px;
+  }
+
+  .optionName {
+    font-size: 12px;
+  }
+
+  .miniCard {
+    width: 22px;
+    height: 30px;
+  }
+}
+
+@media (max-height: 600px) and (max-width: 720px) {
+  .head {
+    margin-bottom: 8px;
+  }
+  .grid {
+    row-gap: 6px;
+  }
+  .previewTable,
+  .optionWide .previewTable {
+    height: 36px;
+  }
+  .previewHeader {
+    height: 8px;
+  }
+}

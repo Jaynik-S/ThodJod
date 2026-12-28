@@ -5,6 +5,7 @@ import { FaultLineMark, MiniCardsIcon } from './BrandMark'
 import { FullscreenButton } from './FullscreenButton'
 import { GameRuntime } from './GameRuntime'
 import { PlayerAvatar } from './PlayerAvatar'
+import { ThemePicker } from './ThemePicker'
 import { ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
@@ -64,8 +65,8 @@ function PlayerSeats({ room }: { room: RoomView }) {
             <div className={styles.meta}>
               <bdi className={styles.name}>{player.name}</bdi>
               <span className={styles.detail}>
-                {active && <strong>{local ? 'Your turn' : 'Turn'}</strong>}
-                {place ? (
+                {active && !local && <strong>Turn</strong>}
+                {place && player.count === 0 ? (
                   'Finished'
                 ) : (
                   <>
@@ -73,7 +74,7 @@ function PlayerSeats({ room }: { room: RoomView }) {
                     {player.count}
                   </>
                 )}
-                {local && !active && <strong>You</strong>}
+                {local && <strong>You</strong>}
               </span>
             </div>
           </li>
@@ -124,6 +125,7 @@ export function GameHeader({
           <History size={16} aria-hidden="true" />
           <span>History</span>
         </button>
+        <ThemePicker />
         <FullscreenButton />
         <button
           type="button"

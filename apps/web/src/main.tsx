@@ -9,7 +9,10 @@ import {
   type ClientEvents,
 } from '@thodjod/shared'
 import { Shell } from './shell/Shell'
+import { applyTheme, readSavedTheme } from './shell/themes'
 import { inviteCode, releaseSeat, rememberSeat, roomLink, savedSeat, type Seat } from './roomLinks'
+
+applyTheme(readSavedTheme())
 
 const socket: Socket<ServerEvents, ClientEvents> = io({
   autoConnect: false,
