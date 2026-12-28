@@ -117,6 +117,24 @@ eight.r.gameStartedAt = Date.now() - 3_610_000
 const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
+const palettes = fixture('HONEY', true)
+const podium = fullTable()
+podium.r.code = 'FINAL'
+podium.r.gameStartedAt = Date.now() - 1968000
+podium.seats[2].seat.name = 'W'.repeat(24)
+const lastGame = podium.r.game!
+for (const [i, seat] of podium.r.players.entries()) {
+  lastGame.pile.push(...lastGame.hands[seat.id].splice([0, 0, 0, 2, 2, 4, 5, 6][i]))
+}
+lastGame.placements = podium.r.players.slice(0, 3).map(({ id }, i) => ({ id, rank: i + 1 }))
+lastGame.order = podium.r.players.slice(3).map((p) => p.id)
+lastGame.active = lastGame.order[0]
+execute(
+  podium.r,
+  podium.r.host,
+  { id: randomUUID(), version: 1, action: { type: 'end' } },
+  podium.r.gameStartedAt + 1968000,
+)
 function reviewFixture(code: string, stacks: number[][], hands: number[][], draws: number[]) {
   const table = fixture(code, hands.length === 4)
   const g = table.r.game!
@@ -172,7 +190,6 @@ const boxes = fixture('BOXES')
 boxes.r.game!.board[0].y = 800
 boxes.r.game!.turnStart = structuredClone(boxes.r.game!.board)
 const grace = fixture('GRACE')
-grace.r.game!.active = grace.seats[1].seat.id
 const opening = reviewFixture(
   'FIRST',
   [],
@@ -212,6 +229,8 @@ test.beforeAll(async () => {
   await db.save(split.r)
   await db.save(crowd.r)
   await db.save(finish.r)
+  await db.save(palettes.r)
+  await db.save(podium.r)
   await db.save(review.r)
   await db.save(shuffle.r)
   await db.save(replay.r)
@@ -228,6 +247,104 @@ test.afterAll(async () => {
   await pool.query('DROP SCHEMA ' + schema + ' CASCADE')
   await pool.end()
 })
+test('themes are personal and survive rejoining without disturbing a selected card', async ({
+  browser,
+}) => {
+  const host = await restore(browser, palettes)
+  const guest = await restore(browser, palettes, 1)
+  await card(host, 45).click()
+  const before = await saved('HONEY')
+  const trigger = host.getByRole('button', { name: 'Choose a theme' })
+  await trigger.click()
+  const picker = host.getByRole('dialog', { name: 'Choose a theme' })
+  await expect(picker.getByRole('radio')).toHaveCount(7)
+  for (const name of ['Honeycomb', 'Sea Glass', 'Olive Grove', 'Rosewater', 'Fig', 'Blue Hour']) {
+    const option = picker.getByRole('radio', { name })
+    await option.click()
+    await expect(option).toBeChecked()
+    await expect(host.locator('html')).toHaveAttribute(
+      'data-theme',
+      name.toLowerCase().replace(' ', '-'),
+    )
+    await expect(guest.locator('html')).toHaveAttribute('data-theme', 'sandalwood')
+  }
+  await host.screenshot({ path: test.info().outputPath('picker.png') })
+  await host.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(card(host, 45)).toHaveAttribute('aria-pressed', 'true')
+  expect((await saved('HONEY')).version).toBe(before.version)
+  await host.reload()
+  await expect(draw(host)).toBeEnabled()
+  await expect(host.locator('html')).toHaveAttribute('data-theme', 'blue-hour')
+  await host.setViewportSize({ width: 320, height: 568 })
+  await trigger.click()
+  await expect(picker).toBeInViewport({ ratio: 1 })
+  await picker.getByRole('radio', { name: 'Fig' }).click()
+  await expect(picker.getByRole('heading')).toBeInViewport({ ratio: 1 })
+  await host.screenshot({ path: test.info().outputPath('picker-mobile.png') })
+  await host.keyboard.press('Escape')
+  await draw(host).click()
+  const cue = guest.getByTestId('hand-spotlight')
+  await expect(cue).toHaveAttribute('data-phase', 'spotlight')
+  await expect(host.getByTestId('hand-spotlight')).toHaveCount(0)
+  await expect(host.getByRole('heading', { name: /Maya Chen/ })).toBeVisible()
+  await expect(guest.getByRole('heading', { name: 'Your turn' })).toHaveCount(1)
+  const hand = guest.getByRole('region', { name: 'Your hand' })
+  await expect(hand.getByRole('heading', { name: 'Your turn' })).toBeVisible()
+  const first = hand.locator('[data-card]').first()
+  await first.click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await guest.screenshot({ path: test.info().outputPath('spotlight.png') })
+  await expect(cue).toHaveAttribute('data-phase', 'settled', { timeout: 6500 })
+  await guest.reload()
+  await expect(cue).toHaveAttribute('data-phase', 'settled')
+  await guest.screenshot({ path: test.info().outputPath('settled.png') })
+  await draw(guest).click()
+  await expect(cue).toHaveCount(0)
+  await host.close()
+  await guest.close()
+})
+
+test('eight-seat podium keeps tied players, board access and host rematch', async ({ browser }) => {
+  const host = await restore(browser, podium)
+  const guest = await restore(browser, podium, 1)
+  const results = host.getByRole('dialog', { name: 'Final standings' })
+  await expect(results.locator('[data-avatar-player]')).toHaveCount(8)
+  await expect(results.getByText('2 cards left')).toHaveCount(2)
+  await expect(results.getByText('32:48')).toBeVisible()
+  await expect(guest.getByRole('button', { name: 'Play again' })).toHaveCount(0)
+  await results.getByRole('button', { name: 'View board' }).click()
+  await host.getByRole('button', { name: 'Show final standings' }).click()
+  await host.getByRole('button', { name: 'Choose a theme' }).click()
+  await host.getByRole('radio', { name: 'Fig' }).click()
+  await host.keyboard.press('Escape')
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+    [320, 568],
+  ]) {
+    await host.setViewportSize({ width, height })
+    await expect(results).toBeInViewport()
+    if (width === 1440)
+      await expect(results.getByRole('button', { name: 'Play again' })).toBeInViewport({ ratio: 1 })
+    expect(await results.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await host.screenshot({ path: test.info().outputPath('podium-' + width + '.png') })
+  }
+  await guest.getByRole('button', { name: 'Miss Review' }).click()
+  await expect(guest.getByLabel('Review player')).toBeVisible()
+  await results.getByRole('button', { name: 'Play again' }).click()
+  await host.getByRole('button', { name: 'Return to lobby' }).click()
+  const start = host.getByRole('button', { name: 'Start game' })
+  await expect(start).toBeEnabled()
+  await expect(guest.getByLabel('Review player')).toHaveCount(0)
+  await start.click()
+  await expect(board(guest)).toBeVisible()
+  await expect(host.locator('html')).toHaveAttribute('data-theme', 'fig')
+  await expect(results).toHaveCount(0)
+  await host.close()
+  await guest.close()
+})
+
 test('a full table keeps compact critters and the active player badge', async ({ browser }) => {
   const host = await restore(browser, eight)
   const guest = await restore(browser, eight, 1)
@@ -643,13 +760,14 @@ test('a finisher stays at the table and the host can end after first place', asy
   for (const viewer of [page, other])
     await expect(viewer.getByText('Final standings', { exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('standings.png'), animations: 'disabled' })
-  const frozen = await page.getByLabel('Game duration').innerText()
+  const duration = (viewer: Page) => viewer.locator('header').first().getByLabel('Game duration')
+  const frozen = await duration(page).innerText()
   expect(frozen).toMatch(/^\d\d:\d\d$/)
   const finished = await saved('PLAYS')
   expect(finished.gameEndedAt).toBeGreaterThan(finished.gameStartedAt!)
   await page.reload()
-  await expect(page.getByLabel('Game duration')).toHaveText(frozen)
-  await expect(other.getByLabel('Game duration')).toHaveText(frozen)
+  await expect(duration(page)).toHaveText(frozen)
+  await expect(duration(other)).toHaveText(frozen)
   await page.close()
   await other.close()
 })
@@ -672,7 +790,12 @@ test('Grace permits continued editing at zero until the host skips, then resets'
   const host = await restore(browser, grace)
   const active = await restore(browser, grace, 1)
   await host.emulateMedia({ reducedMotion: 'reduce' })
+  // Pass the turn only once both seats are online. A guest left active in a
+  // saved fixture can be auto-skipped when the suite exceeds disconnect grace.
+  await draw(host).click()
   await expect(draw(active)).toBeEnabled()
+  const before = (await saved('GRACE')).game!
+  expect(before.active).toBe(grace.seats[1].seat.id)
   await configureTimer(host, 'grace')
   await expect(active.getByRole('timer')).toBeVisible()
   await expect(host.getByRole('timer')).toHaveCSS('background-color', 'rgb(159, 40, 25)')
@@ -704,7 +827,6 @@ test('Grace permits continued editing at zero until the host skips, then resets'
   await expect(skip(host)).toHaveCount(0)
   const game = (await saved('GRACE')).game!
   expect(game.board).toEqual(grace.r.game!.board)
-  const before = grace.r.game!
   expect(game.hands).toEqual({
     ...before.hands,
     [before.active!]: [...before.hands[before.active!], before.pile[0]],
@@ -712,7 +834,7 @@ test('Grace permits continued editing at zero until the host skips, then resets'
   expect(game.pile).toEqual(before.pile.slice(1))
   await expect(card(active, before.pile[0])).toBeVisible()
   await expect(card(host, before.pile[0])).toHaveCount(0)
-  expect(game.turn).toBe(2)
+  expect(game.turn).toBe(before.turn + 1)
   await configureTimer(host, 'off')
   await expect(active.getByRole('timer')).toHaveCount(0)
   await host.close()
