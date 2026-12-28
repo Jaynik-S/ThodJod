@@ -59,14 +59,14 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className={styles.ruleGroup}>
-            <h3 className={styles.ruleHeading}>Valid melds</h3>
+            <h3 className={styles.ruleHeading}>Valid sets</h3>
             <ul className={styles.ruleList}>
               <li>
-                A <strong>set</strong> has 3 or 4 cards of the same rank in{' '}
+                A <strong>same-rank set</strong> has 3 or 4 cards of the same rank in{' '}
                 <strong>distinct suits</strong>.
               </li>
               <li>
-                A <strong>run</strong> has 3 or more consecutive ascending cards of the{' '}
+                A <strong>same-suit run</strong> has 3 or more consecutive ascending cards of the{' '}
                 <strong>same suit</strong>. Ace can be low (<strong>A-2-3</strong>) or high (
                 <strong>Q-K-A</strong>), with <strong>no wrap-around</strong>.
               </li>
@@ -83,7 +83,7 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
               </li>
               <li>
                 Your turn ends when you add <strong>one hand card</strong> to a stack, play{' '}
-                <strong>three hand cards</strong> together as a new meld, or{' '}
+                <strong>three hand cards</strong> together as a new set, or{' '}
                 <strong>draw one</strong>.
               </li>
               <li>

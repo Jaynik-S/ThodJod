@@ -78,9 +78,9 @@ describe('useHand pure helpers', () => {
       state = applySortMode(state, initial, 'suit')
       expect(state.sortMode).toBe('suit')
       expect(computeOrderedHand(state.manualOrder, initial, state.sortMode)).toEqual([
-        c9S,
-        c4C,
         c7D,
+        c4C,
+        c9S,
       ])
 
       // Draw 2♠ -> inserted before 9♠
@@ -89,13 +89,13 @@ describe('useHand pure helpers', () => {
       state = syncHandState(state, handAfterFirstDraw)
       expect(state.sortMode).toBe('suit')
       expect(computeOrderedHand(state.manualOrder, handAfterFirstDraw, state.sortMode)).toEqual([
+        c7D,
+        c4C,
         c2S,
         c9S,
-        c4C,
-        c7D,
       ])
 
-      // Draw K♥ -> inserted between spades and clubs
+      // Draw K♥ -> inserted between diamonds and clubs
       const cKH = cardId(13, 1)
       const handAfterSecondDraw = [...handAfterFirstDraw, cKH]
       state = syncHandState(state, handAfterSecondDraw)
@@ -106,12 +106,19 @@ describe('useHand pure helpers', () => {
           rank(id),
         ]),
       ).toEqual([
-        [0, 2],
-        [0, 9],
+        [3, 7],
         [1, 13],
         [2, 4],
-        [3, 7],
+        [0, 2],
+        [0, 9],
       ])
+    })
+
+    it.each(['rank', 'suit'] as const)('inserts a drawn club in ♦ ♥ ♣ ♠ order in %s mode', (mode) => {
+      const sevens = [3, 1, 2, 0].map((s) => cardId(7, s))
+      const hand = [sevens[3]!, sevens[0]!, sevens[1]!]
+      const state = applySortMode(createInitialHandState(hand), hand, mode)
+      expect(syncHandState(state, [...hand, sevens[2]!]).manualOrder).toEqual(sevens)
     })
 
     it('distinguishes duplicate rank+suit cards across decks by exact physical ID', () => {
@@ -124,37 +131,37 @@ describe('useHand pure helpers', () => {
       const initial = [threeHeartsDeck0, threeSpadesDeck2]
       let state = applySortMode(createInitialHandState(initial), initial, 'rank')
       expect(computeOrderedHand(state.manualOrder, initial, state.sortMode)).toEqual([
-        threeSpadesDeck2,
         threeHeartsDeck0,
+        threeSpadesDeck2,
       ])
 
       // Draw deck-0 3♠ -> placed before deck-2 3♠ by physical ID tie-breaker
       const hand2 = [...initial, threeSpadesDeck0]
       state = syncHandState(state, hand2)
       expect(computeOrderedHand(state.manualOrder, hand2, state.sortMode)).toEqual([
+        threeHeartsDeck0,
         threeSpadesDeck0,
         threeSpadesDeck2,
-        threeHeartsDeck0,
       ])
 
       // Draw deck-1 3♠ and deck-0 A♠ (id 0) -> inserted at exact deterministic indices
       const hand3 = [...hand2, threeSpadesDeck1]
       state = syncHandState(state, hand3)
       expect(computeOrderedHand(state.manualOrder, hand3, state.sortMode)).toEqual([
+        threeHeartsDeck0,
         threeSpadesDeck0,
         threeSpadesDeck1,
         threeSpadesDeck2,
-        threeHeartsDeck0,
       ])
 
       const hand4 = [...hand3, aceSpadesDeck0]
       state = syncHandState(state, hand4)
       expect(computeOrderedHand(state.manualOrder, hand4, state.sortMode)).toEqual([
         aceSpadesDeck0,
+        threeHeartsDeck0,
         threeSpadesDeck0,
         threeSpadesDeck1,
         threeSpadesDeck2,
-        threeHeartsDeck0,
       ])
     })
 
@@ -200,11 +207,11 @@ describe('useHand pure helpers', () => {
       const c6D = cardId(6, 3)
       const hand = [c6D, c3H, c10S]
 
-      // Suit sort: [10♠, 3♥, 6♦]
+      // Suit sort: [6♦, 3♥, 10♠]
       let state = applySortMode(createInitialHandState(hand), hand, 'suit')
       state = applyManualReorder(state, hand, 0, 2)
       expect(state.sortMode).toBe('manual')
-      expect(computeOrderedHand(state.manualOrder, hand, state.sortMode)).toEqual([c3H, c6D, c10S])
+      expect(computeOrderedHand(state.manualOrder, hand, state.sortMode)).toEqual([c3H, c10S, c6D])
 
       // Re-enabling rank sort restores rank order: [3♥, 6♦, 10♠]
       state = applySortMode(state, hand, 'rank')

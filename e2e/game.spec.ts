@@ -873,8 +873,9 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
     const before = await ids()
     const drawn = (await saved('SORTS')).game!.pile[0]
     const expected = [...before, drawn]
-    if (mode === 'Rank') expected.sort((a, b) => rank(a) - rank(b) || suit(a) - suit(b) || a - b)
-    if (mode === 'Suit') expected.sort((a, b) => suit(a) - suit(b) || rank(a) - rank(b) || a - b)
+    const suitOrder = (id: number) => [3, 1, 2, 0].indexOf(suit(id))
+    if (mode === 'Rank') expected.sort((a, b) => rank(a) - rank(b) || suitOrder(a) - suitOrder(b) || a - b)
+    if (mode === 'Suit') expected.sort((a, b) => suitOrder(a) - suitOrder(b) || rank(a) - rank(b) || a - b)
     await draw(page).click()
     await expect(highlight(page)).toHaveAttribute('data-card', String(drawn))
     await expect.poll(ids).toEqual(expected)

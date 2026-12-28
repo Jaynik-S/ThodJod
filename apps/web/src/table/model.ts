@@ -381,12 +381,16 @@ export function syncHandOrder(
   return kept
 }
 
+// Physical suit IDs are ♠ ♥ ♣ ♦. Only the hand display uses ♦ ♥ ♣ ♠.
+const handSuitOrder = [3, 1, 2, 0] as const
+const suitPriority = (id: number) => handSuitOrder[suit(id)]!
+
 export function sortHandByRank(hand: readonly number[]): number[] {
-  return [...hand].sort((a, b) => rank(a) - rank(b) || suit(a) - suit(b) || a - b)
+  return [...hand].sort((a, b) => rank(a) - rank(b) || suitPriority(a) - suitPriority(b) || a - b)
 }
 
 export function sortHandBySuit(hand: readonly number[]): number[] {
-  return [...hand].sort((a, b) => suit(a) - suit(b) || rank(a) - rank(b) || a - b)
+  return [...hand].sort((a, b) => suitPriority(a) - suitPriority(b) || rank(a) - rank(b) || a - b)
 }
 
 export function reorderHand(hand: readonly number[], fromIndex: number, toIndex: number): number[] {

@@ -72,7 +72,7 @@ describe('locateHistoryEntry', () => {
     ).toBeNull()
   })
 
-  it('locates intact single-card and 3-card meld plays on the board', () => {
+  it('locates intact single-card and 3-card set plays on the board', () => {
     const aS = cardId(1, 0, 0)
     const twoS = cardId(2, 0, 0)
     const threeS = cardId(3, 0, 0)
@@ -128,7 +128,7 @@ describe('locateHistoryEntry', () => {
       groups: [[cardId(1, 0, 0), cardId(2, 0, 0), threeDeck0]],
     }
 
-    // Physical card threeDeck0 moved into a different meld while threeDeck1 sits in the old shape
+    // Physical card threeDeck0 moved into a different set while threeDeck1 sits in the old shape
     const movedBoard: Group[] = [
       { x: 20, y: 20, cards: [cardId(1, 0, 0), cardId(2, 0, 0), threeDeck1] },
       { x: 140, y: 20, cards: [threeDeck0, cardId(3, 1, 0), cardId(3, 2, 0)] },
@@ -137,8 +137,8 @@ describe('locateHistoryEntry', () => {
     expect(moved).toMatchObject({
       cards: [threeDeck0],
       status: 'changed',
-      hint: 'Meld changed',
-      message: 'Located 3♠ — its meld has changed since it was played.',
+      hint: 'Set changed',
+      message: 'Located 3♠ — its set has changed since it was played.',
     })
 
     // Physical card threeDeck0 is absent while duplicate threeDeck1 is still on the board
@@ -155,7 +155,7 @@ describe('locateHistoryEntry', () => {
     })
   })
 
-  it('notes when a played meld has grown or been split across multiple melds', () => {
+  it('notes when a played set has grown or been split across multiple sets', () => {
     const aS = cardId(1, 0, 0)
     const twoS = cardId(2, 0, 0)
     const threeS = cardId(3, 0, 0)
@@ -171,8 +171,8 @@ describe('locateHistoryEntry', () => {
     expect(extended).toMatchObject({
       cards: [aS, twoS, threeS],
       status: 'changed',
-      hint: 'Meld changed',
-      message: 'Located A♠, 2♠, 3♠ — their meld has changed since played.',
+      hint: 'Set changed',
+      message: 'Located A♠, 2♠, 3♠ — their set has changed since played.',
     })
 
     const split = locateHistoryEntry(entry, [
@@ -182,8 +182,8 @@ describe('locateHistoryEntry', () => {
     expect(split).toMatchObject({
       cards: [aS, twoS, threeS],
       status: 'changed',
-      hint: 'Split (2 melds)',
-      message: 'Located A♠, 2♠, 3♠ — split across 2 melds since played.',
+      hint: 'Split (2 sets)',
+      message: 'Located A♠, 2♠, 3♠ — split across 2 sets since played.',
     })
   })
 

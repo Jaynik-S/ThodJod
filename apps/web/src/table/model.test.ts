@@ -377,20 +377,20 @@ describe('ThodJod table interaction logic', () => {
       expect(byRank.map((id) => [rank(id), suit(id)])).toEqual([
         [1, 0],
         [2, 1],
-        [7, 0],
-        [7, 1],
         [7, 3],
+        [7, 1],
+        [7, 0],
         [13, 2],
       ])
 
       const bySuit = sortHandBySuit(hand)
       expect(bySuit.map((id) => [suit(id), rank(id)])).toEqual([
-        [0, 1],
-        [0, 7],
+        [3, 7],
         [1, 2],
         [1, 7],
         [2, 13],
-        [3, 7],
+        [0, 1],
+        [0, 7],
       ])
     })
 

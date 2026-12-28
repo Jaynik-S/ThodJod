@@ -140,20 +140,20 @@ export function locateHistoryEntry(
         cards: found,
         missing: [],
         status: 'changed',
-        hint: `Split (${currentGroupIndices.size} melds)`,
-        message: `Located ${foundLabels} — split across ${currentGroupIndices.size} melds since played.`,
+        hint: `Split (${currentGroupIndices.size} sets)`,
+        message: `Located ${foundLabels} — split across ${currentGroupIndices.size} sets since played.`,
       }
     }
     const possessive =
       found.length === 1
-        ? 'its meld has changed since it was played'
-        : 'their meld has changed since played'
+        ? 'its set has changed since it was played'
+        : 'their set has changed since played'
     return {
       played,
       cards: found,
       missing: [],
       status: 'changed',
-      hint: 'Meld changed',
+      hint: 'Set changed',
       message: `Located ${foundLabels} — ${possessive}.`,
     }
   }
