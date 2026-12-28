@@ -2,7 +2,8 @@ import './global.css'
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, WifiOff, X } from 'lucide-react'
 import type { Action, Entry, RoomView } from '@thodjod/shared'
-import { FinalRankingOverlay, HowToPlayDialog, MenuDrawer, PlacementToast } from './Dialogs'
+import { FinalStandings } from './FinalStandings'
+import { HowToPlayDialog, MenuDrawer, PlacementToast } from './Dialogs'
 import { HistoryDialog } from './HistoryDialog'
 import type { LoadReplay } from './HistoryReplay'
 import { Table } from '../table/Table'
@@ -56,7 +57,12 @@ export function Shell({
     const timer = window.setTimeout(() => setLocation(null), 3500)
     return () => window.clearTimeout(timer)
   }, [location])
-  useEffect(() => setLocation(null), [room?.code])
+  const inGame = Boolean(room?.game)
+  useEffect(() => {
+    setLocation(null)
+    // The host can return the whole table to the lobby during a review.
+    if (!inGame) setDialog(null)
+  }, [room?.code, inGame])
   function locate(cards: number[], message: string) {
     setDialog(null)
     if (room?.game?.active === null) setPeekingBoard(true)
@@ -268,7 +274,7 @@ export function Shell({
         )}
 
         {gameEnded && (
-          <FinalRankingOverlay
+          <FinalStandings
             onReview={openReview}
             room={room}
             send={send}

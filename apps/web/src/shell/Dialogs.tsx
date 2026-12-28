@@ -5,18 +5,16 @@ import {
   Check,
   Copy,
   Crown,
-  Eye,
   Flag,
   Lock,
   LogOut,
-  Trophy,
   Unlock,
   UserMinus,
   WifiOff,
   X,
 } from 'lucide-react'
 import type { Action, RoomView } from '@thodjod/shared'
-import { copyToClipboard, ordinal, sortFinalStandings } from './utils'
+import { copyToClipboard, ordinal } from './utils'
 import styles from './Dialogs.module.css'
 
 import { TimerSettings } from './TimerSettings'
@@ -486,109 +484,6 @@ export function PlacementToast({
               ? '1 player still in play'
               : 'All players finished'}
         </span>
-      </div>
-    </div>
-  )
-}
-
-export function FinalRankingOverlay({
-  onReview,
-  room,
-  send,
-  pending,
-  connected,
-  peeking,
-  onSetPeeking,
-}: {
-  room: RoomView
-  send: (action: Action) => void
-  pending: boolean
-  connected: boolean
-  peeking: boolean
-  onSetPeeking: (next: boolean) => void
-  onReview: () => void
-}) {
-  if (peeking) {
-    return (
-      <button type="button" className={styles.peekPill} onClick={() => onSetPeeking(false)}>
-        <Trophy size={16} className={styles.rankFirstIcon} aria-hidden="true" />
-        <span>Show final standings</span>
-      </button>
-    )
-  }
-
-  const standings = sortFinalStandings(room.players)
-
-  return (
-    <div className={`${styles.backdrop} ${styles.backdropCenter} ${styles.backdropStage}`}>
-      <div
-        className={styles.modal}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="final-ranking-title"
-      >
-        <div className={styles.dialogHead}>
-          <h2 id="final-ranking-title" className={styles.dialogTitle}>
-            Final standings
-          </h2>
-          <button type="button" className={styles.secondaryBtn} onClick={() => onSetPeeking(true)}>
-            <Eye size={15} aria-hidden="true" />
-            <span>View board</span>
-          </button>
-        </div>
-
-        <div className={styles.body}>
-          <ol className={styles.rankingList}>
-            {standings.map((player, idx) => {
-              const displayRank = player.rank ?? idx + 1
-              const isFirst = displayRank === 1
-              const isMe = player.id === room.me
-              return (
-                <li
-                  key={player.id}
-                  className={`${styles.rankingRow} ${isFirst ? styles.rankingRowFirst : ''}`}
-                >
-                  <span className={styles.rankBadge}>
-                    {isFirst && (
-                      <Trophy size={15} className={styles.rankFirstIcon} aria-hidden="true" />
-                    )}
-                    <span>{ordinal(displayRank)}</span>
-                  </span>
-
-                  <PlayerAvatar className={styles.avatar} player={player} />
-
-                  <div className={styles.itemMain}>
-                    <span className={styles.itemName}>
-                      {player.name}
-                      {isMe ? ' (You)' : ''}
-                    </span>
-                  </div>
-
-                  <span className={styles.rankingStatus}>
-                    {player.count === 0
-                      ? 'Finished'
-                      : `${player.count} ${player.count === 1 ? 'card' : 'cards'} left`}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-
-        <div className={styles.modalFooter}>
-          <button className={styles.secondaryBtn} onClick={onReview}>
-            Miss Review
-          </button>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            disabled={pending || !connected}
-            onClick={() => send({ type: 'leave' })}
-          >
-            <LogOut size={15} aria-hidden="true" />
-            <span>Leave room</span>
-          </button>
-        </div>
       </div>
     </div>
   )

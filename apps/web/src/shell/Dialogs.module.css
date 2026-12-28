@@ -16,11 +16,6 @@
   padding: 20px;
 }
 
-.backdropStage {
-  position: absolute;
-  z-index: 26;
-}
-
 .drawer {
   width: min(410px, 100vw);
   height: 100%;
@@ -142,7 +137,7 @@
 }
 
 .secondaryBtn:hover:not(:disabled) {
-  background: #ede0cc;
+  background: var(--cream-hover);
 }
 
 .secondaryBtn:disabled {
@@ -167,7 +162,7 @@
 }
 
 .primaryBtn:hover:not(:disabled) {
-  background: #873724;
+  background: var(--accent-hover);
 }
 
 .primaryBtn:disabled {
@@ -313,7 +308,7 @@
 }
 
 .smallBtn:hover:not(:disabled) {
-  background: #ede0cc;
+  background: var(--cream-hover);
   border-color: var(--line-strong);
 }
 
@@ -474,52 +469,6 @@
   color: var(--ink-muted);
 }
 
-/* Final ranking modal */
-.rankingList {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rankingRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
-  border-radius: 10px;
-  background: var(--cream);
-  border: 1px solid var(--line-subtle);
-}
-
-.rankingRowFirst {
-  background: #f8ecd5;
-  border-color: rgba(185, 135, 64, 0.5);
-}
-
-.rankBadge {
-  width: 44px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-  flex-shrink: 0;
-}
-
-.rankFirstIcon {
-  color: var(--gold);
-}
-
-.rankingStatus {
-  font-size: 13px;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
 .modalFooter {
   flex: 0 0 auto;
   display: flex;
@@ -530,29 +479,6 @@
   background: var(--cream);
   border-top: 1px solid var(--line-subtle);
   flex-wrap: wrap;
-}
-
-.peekPill {
-  position: absolute;
-  bottom: 18px;
-  right: 18px;
-  z-index: 28;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1.5px solid var(--gold);
-  box-shadow: var(--shadow-soft);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.peekPill:hover {
-  background: var(--cream);
 }
 
 @keyframes fadeIn {
