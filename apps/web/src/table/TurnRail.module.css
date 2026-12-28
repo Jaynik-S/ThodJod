@@ -33,8 +33,75 @@
    Left: Prominent Single-Target Draw Button
    ============================================================ */
 .drawZone {
+  display: flex;
+  align-items: center;
   justify-self: start;
   min-width: 0;
+}
+
+.extensionZone {
+  margin-left: clamp(10px, 1.5vw, 22px);
+  padding-left: clamp(10px, 1.5vw, 22px);
+  border-left: 1px solid color-mix(in srgb, var(--table-ink) 32%, transparent);
+}
+
+.extension {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 16px;
+  min-height: 42px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--brand-gold);
+  color: var(--header-bg);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 2px 5px #0003;
+}
+
+.extension b {
+  padding: 2px 8px;
+  background: var(--header-bg);
+  color: var(--cream);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.extension:hover:enabled {
+  filter: brightness(1.07);
+}
+.extension:active:enabled {
+  transform: translateY(1px);
+}
+.extension:disabled {
+  opacity: 0.58;
+  box-shadow: none;
+  filter: grayscale(0.8);
+}
+
+@media (max-width: 720px) {
+  .extensionLabel {
+    display: none;
+  }
+  .extension {
+    padding: 0 7px;
+    gap: 4px;
+  }
+  .extensionZone {
+    margin-left: 7px;
+    padding-left: 7px;
+  }
+}
+
+@media (max-width: 400px) {
+  .railOwnTurn:has(.extension) .railTools span {
+    display: none;
+  }
+  .railOwnTurn:has(.extension) .railTools button {
+    width: 38px;
+    justify-content: center;
+  }
 }
 
 .drawBtn {

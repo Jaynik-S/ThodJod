@@ -813,7 +813,16 @@ test('Grace permits continued editing at zero until the host skips an invalid bo
   await expect(draw(active)).toBeEnabled()
   const before = (await saved('GRACE')).game!
   expect(before.active).toBe(grace.seats[1].seat.id)
+  const extend = (page: Page) => page.getByRole('button', { name: /^Reset timer/ })
+  await expect(extend(active)).toHaveCount(0)
   await configureTimer(host, 'grace')
+  await expect(extend(host)).toHaveCount(0)
+  for (const left of [3, 2, 1]) {
+    await expect(extend(active)).toContainText(`${left}/3`)
+    await extend(active).click()
+  }
+  await expect(extend(active)).toContainText('0/3')
+  await expect(extend(active)).toBeDisabled()
   await expect(active.getByRole('timer')).toBeVisible()
   await expect(host.getByRole('timer')).toHaveCSS('background-color', 'rgb(159, 40, 25)')
   await expect(active.getByRole('timer')).toHaveCSS('animation-duration', '1s')
