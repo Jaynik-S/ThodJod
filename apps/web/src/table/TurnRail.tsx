@@ -51,11 +51,7 @@ export function TurnRail({
   const activePlayer =
     game.active !== null ? (room.players.find((p) => p.id === game.active) ?? null) : null
 
-  const turnHeading = isGameOver
-    ? 'Game over'
-    : isMyTurn
-      ? 'Your turn'
-      : `${activePlayer?.name ?? 'Player'}’s turn`
+  const turnHeading = isGameOver ? 'Game over' : `${activePlayer?.name ?? 'Player'}’s turn`
 
   const timerState = computeTimerState(game, room.timer, nowMs)
   const urgent = timerState.isOvertime || (timerState.isLowTime && timerState.remainingMs < 5000)
@@ -70,6 +66,62 @@ export function TurnRail({
     if (!hostSkipEnabled) return
     send({ type: 'skip' })
   }
+
+  const timerGroup = hasTimerCluster ? (
+    <div className={styles.timerGroup}>
+      {timerState.label && (
+        <span
+          className={[
+            styles.timerPill,
+            urgent ? styles.timerUrgent : timerState.isLowTime ? styles.timerPillLow : '',
+            timerState.isOvertime ? styles.timerPillOvertime : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          role="timer"
+          aria-live="off"
+        >
+          {urgent ? (
+            <AlertTriangle size={13} strokeWidth={2.3} aria-hidden="true" />
+          ) : (
+            <Clock size={13} strokeWidth={2.2} aria-hidden="true" />
+          )}
+          <span>{timerState.label}</span>
+        </span>
+      )}
+
+      {showHostSkip && (
+        <button
+          type="button"
+          className={styles.skipBtn}
+          onClick={handleSkip}
+          disabled={!hostSkipEnabled}
+        >
+          <SkipForward size={13} strokeWidth={2.3} aria-hidden="true" />
+          <span>Skip turn</span>
+        </button>
+      )}
+
+      {timerState.skipLabel && (
+        <span className={`${styles.timerPill} ${styles.timerPillSkip}`} role="status">
+          <WifiOff size={12} strokeWidth={2.2} aria-hidden="true" />
+          <span>{timerState.skipLabel}</span>
+        </span>
+      )}
+    </div>
+  ) : null
+
+  const timerAnnouncement = (
+    <span className={styles.srOnly} role="status" aria-live="polite">
+      {timerState.strongWarning
+        ? showHostSkip
+          ? 'Turn time expired. Host can skip turn.'
+          : 'Turn time expired.'
+        : urgent
+          ? 'Less than five seconds left.'
+          : ''}
+    </span>
+  )
 
   return (
     <div
@@ -107,89 +159,48 @@ export function TurnRail({
         </button>
       </div>
 
-      {/* Center: Turn plaque, timer, host skip & offline skip */}
-      <div className={styles.turnCenter}>
-        <span className={styles.turnRule} aria-hidden="true" />
-
+      {/* Center: Own turn keeps only functional timer/overtime/skip controls;
+          other turns & game over keep the full turn plaque. */}
+      {isMyTurn ? (
         <div
           className={[
-            styles.turnPlaque,
-            isMyTurn
-              ? styles.turnPlaqueOwn
-              : isGameOver
-                ? styles.turnPlaqueOver
-                : styles.turnPlaqueOther,
-            timerState.strongWarning ? styles.turnPlaqueOvertime : '',
+            styles.turnCenter,
+            styles.turnCenterOwn,
+            !hasTimerCluster ? styles.turnCenterSrOnly : '',
           ]
             .filter(Boolean)
             .join(' ')}
         >
-          <div className={styles.turnIdentity}>
-            {isMyTurn ? (
-              <span className={styles.ownDot} aria-hidden="true" />
-            ) : activePlayer ? (
-              <PlayerAvatar className={styles.turnAvatar} player={activePlayer} />
-            ) : null}
-            <h2 className={styles.turnTitle}>{turnHeading}</h2>
+          {timerGroup}
+          {timerAnnouncement}
+        </div>
+      ) : (
+        <div className={styles.turnCenter}>
+          <span className={styles.turnRule} aria-hidden="true" />
+
+          <div
+            className={[
+              styles.turnPlaque,
+              isGameOver ? styles.turnPlaqueOver : styles.turnPlaqueOther,
+              timerState.strongWarning ? styles.turnPlaqueOvertime : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <div className={styles.turnIdentity}>
+              {activePlayer ? (
+                <PlayerAvatar className={styles.turnAvatar} player={activePlayer} />
+              ) : null}
+              <h2 className={styles.turnTitle}>{turnHeading}</h2>
+            </div>
+
+            {timerGroup}
+            {timerAnnouncement}
           </div>
 
-          {hasTimerCluster && (
-            <div className={styles.timerGroup}>
-              {timerState.label && (
-                <span
-                  className={[
-                    styles.timerPill,
-                    urgent ? styles.timerUrgent : timerState.isLowTime ? styles.timerPillLow : '',
-                    timerState.isOvertime ? styles.timerPillOvertime : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  role="timer"
-                  aria-live="off"
-                >
-                  {urgent ? (
-                    <AlertTriangle size={13} strokeWidth={2.3} aria-hidden="true" />
-                  ) : (
-                    <Clock size={13} strokeWidth={2.2} aria-hidden="true" />
-                  )}
-                  <span>{timerState.label}</span>
-                </span>
-              )}
-
-              {showHostSkip && (
-                <button
-                  type="button"
-                  className={styles.skipBtn}
-                  onClick={handleSkip}
-                  disabled={!hostSkipEnabled}
-                >
-                  <SkipForward size={13} strokeWidth={2.3} aria-hidden="true" />
-                  <span>Skip turn</span>
-                </button>
-              )}
-
-              {timerState.skipLabel && (
-                <span className={`${styles.timerPill} ${styles.timerPillSkip}`} role="status">
-                  <WifiOff size={12} strokeWidth={2.2} aria-hidden="true" />
-                  <span>{timerState.skipLabel}</span>
-                </span>
-              )}
-            </div>
-          )}
-
-          <span className={styles.srOnly} role="status" aria-live="polite">
-            {timerState.strongWarning
-              ? showHostSkip
-                ? 'Turn time expired. Host can skip turn.'
-                : 'Turn time expired.'
-              : urgent
-                ? 'Less than five seconds left.'
-                : ''}
-          </span>
+          <span className={`${styles.turnRule} ${styles.turnRuleRight}`} aria-hidden="true" />
         </div>
-
-        <span className={`${styles.turnRule} ${styles.turnRuleRight}`} aria-hidden="true" />
-      </div>
+      )}
 
       {/* Right: Undo & Reset turn */}
       <div className={styles.railTools}>

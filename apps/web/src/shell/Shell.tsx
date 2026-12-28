@@ -250,6 +250,7 @@ export function Shell({
 
         <Table
           room={room}
+          connected={connected}
           send={send}
           pending={pending || !connected}
           clockOffset={clockOffset}

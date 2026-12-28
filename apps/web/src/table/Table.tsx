@@ -40,9 +40,11 @@ import {
   toggleHandSelection,
   type DropTarget,
 } from './model'
+import { HandSpotlight } from './HandSpotlight'
 import styles from './Table.module.css'
 import { TurnRail } from './TurnRail'
 import { useHand } from './useHand'
+import { useHandSpotlight } from './useHandSpotlight'
 import { useBoardSelection } from './useBoardSelection'
 import selectionStyles from './BoardSelection.module.css'
 import handStyles from './Hand.module.css'
@@ -56,6 +58,7 @@ export interface TableProps {
   pending: boolean
   clockOffset: number
   location: { cards: number[]; message: string } | null
+  connected: boolean
 }
 
 interface SelectedBoardState {
@@ -141,7 +144,7 @@ function CardsCountIcon() {
   )
 }
 
-export function Table({ room, send, pending, clockOffset, location }: TableProps) {
+export function Table({ room, send, pending, clockOffset, location, connected }: TableProps) {
   const located = location?.cards
   const game = room.game
 
@@ -177,6 +180,15 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
     boardViewportRef,
     drag !== null,
     Boolean(located?.length),
+  )
+
+  const isMyTurn = Boolean(game && game.active === room.me)
+  const phase = useHandSpotlight(
+    isMyTurn && game ? game.turn : null,
+    game?.turnStartedAt,
+    clockOffset,
+    connected,
+    handRailRef,
   )
 
   dragRef.current = drag
@@ -792,7 +804,7 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
         />
 
         <div
-          className={`${styles.boardScroll} ${selectionStyles.surface}`}
+          className={`${styles.boardScroll} ${isMyTurn ? styles.boardScrollOwnTurn : ''} ${selectionStyles.surface}`}
           data-selecting={selection?.box ? true : undefined}
           data-moving={selection?.delta ? true : undefined}
           {...handlers}
@@ -985,9 +997,15 @@ export function Table({ room, send, pending, clockOffset, location }: TableProps
       </section>
 
       {/* ========================================================
-          Bottom Cream Hand Rail
+          Bottom Hand Rail (with Hand Spotlight on own turn)
           ======================================================== */}
-      <section className={styles.handRail} ref={handRailRef} aria-label="Your hand">
+      <section
+        className={`${styles.handRail} ${phase === 'spotlight' ? styles.handRailSpotlight : ''}`}
+        data-turn-cue={isMyTurn ? phase : undefined}
+        ref={handRailRef}
+        aria-label="Your hand"
+      >
+        <HandSpotlight phase={phase} />
         <div className={styles.handHeader}>
           {/* Left: Local player avatar, name & card count */}
           <div

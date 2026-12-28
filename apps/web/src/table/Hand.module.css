@@ -3,15 +3,16 @@
    ============================================================ */
 
 .activeSort {
-  background: var(--accent, #9b412b);
-  color: var(--paper, #fffaf1);
+  background: var(--hand-accent, var(--accent, #9b412b));
+  color: var(--hand-accent-ink, var(--paper, #fffaf1));
   font-weight: 650;
   box-shadow: inset 0 1px 0 rgba(255, 250, 241, 0.18);
 }
 
 .activeSort:hover {
-  background: #8b3925;
-  color: var(--paper, #fffaf1);
+  background: var(--hand-accent, var(--accent, #9b412b));
+  color: var(--hand-accent-ink, var(--paper, #fffaf1));
+  filter: brightness(0.92);
 }
 
 /* Newly drawn card highlight: never sets transform, opacity, or outline on the

@@ -14,8 +14,8 @@
 }
 
 .railOwnTurn {
-  background: linear-gradient(180deg, rgba(255, 250, 241, 0.24) 0%, rgba(255, 250, 241, 0.04) 100%);
-  border-bottom-color: rgba(155, 65, 43, 0.22);
+  background: transparent;
+  border-bottom-color: transparent;
 }
 
 .railOvertime::before {
@@ -44,10 +44,10 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: rgba(245, 234, 217, 0.56);
-  border: 1.5px solid rgba(64, 44, 36, 0.16);
-  color: rgba(64, 44, 36, 0.72);
-  opacity: 0.64;
+  background: color-mix(in srgb, var(--paper, #fffaf1) 70%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ink, #402c24) 18%, transparent);
+  color: color-mix(in srgb, var(--ink, #402c24) 76%, transparent);
+  opacity: 0.72;
   transition:
     background 140ms ease,
     border-color 140ms ease,
@@ -58,12 +58,16 @@
 
 .drawBtnReady {
   opacity: 1;
-  background: linear-gradient(180deg, #fffdf9 0%, #f8ede0 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--paper, #fffaf1) 100%, #fff 20%) 0%,
+    color-mix(in srgb, var(--paper, #fffaf1) 92%, var(--cream, #f5ead9)) 100%
+  );
   border-color: var(--accent, #9b412b);
   color: var(--ink, #402c24);
   box-shadow:
-    0 3px 9px rgba(56, 30, 18, 0.2),
-    0 0 0 2px rgba(155, 65, 43, 0.12),
+    0 3px 9px rgba(0, 0, 0, 0.2),
+    0 0 0 2px color-mix(in srgb, var(--accent, #9b412b) 14%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
@@ -71,8 +75,8 @@
   background: var(--paper, #fffaf1);
   transform: translateY(-1px);
   box-shadow:
-    0 5px 12px rgba(56, 30, 18, 0.24),
-    0 0 0 2.5px rgba(155, 65, 43, 0.2),
+    0 5px 12px rgba(0, 0, 0, 0.24),
+    0 0 0 2.5px color-mix(in srgb, var(--accent, #9b412b) 22%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
@@ -120,7 +124,7 @@
 .drawCount {
   font-size: 12px;
   font-weight: 550;
-  color: rgba(64, 44, 36, 0.72);
+  color: color-mix(in srgb, var(--ink, #402c24) 72%, transparent);
   white-space: nowrap;
 }
 
@@ -131,7 +135,11 @@
 
 .drawBtnOvertime {
   border-color: var(--red, #b93424);
-  background: linear-gradient(180deg, #fffaf6 0%, #fdeee8 100%);
+  background: linear-gradient(
+    180deg,
+    var(--paper, #fffaf1) 0%,
+    color-mix(in srgb, var(--paper, #fffaf1) 88%, var(--red, #b93424) 12%) 100%
+  );
   animation: drawOvertimePulse 1.15s ease-in-out infinite;
 }
 
@@ -152,15 +160,27 @@
   gap: 12px;
 }
 
+.turnCenterOwn {
+  min-height: 0;
+}
+
 .turnRule {
   flex: none;
   width: clamp(16px, 2.8vw, 44px);
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(64, 44, 36, 0.24));
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 28%, transparent)
+  );
 }
 
 .turnRuleRight {
-  background: linear-gradient(90deg, rgba(64, 44, 36, 0.24), transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 28%, transparent),
+    transparent
+  );
 }
 
 .turnPlaque {
@@ -188,21 +208,21 @@
 }
 
 .turnPlaqueOther {
-  background: rgba(245, 234, 217, 0.56);
-  border: 1px solid rgba(64, 44, 36, 0.18);
+  background: color-mix(in srgb, var(--paper, #fffaf1) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink, #402c24) 18%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .turnPlaqueOver {
-  background: rgba(245, 234, 217, 0.72);
-  border: 1px solid rgba(64, 44, 36, 0.22);
+  background: color-mix(in srgb, var(--paper, #fffaf1) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink, #402c24) 22%, transparent);
 }
 
 .turnPlaqueOvertime {
   border-color: var(--red, #b93424);
   box-shadow:
     0 3px 12px rgba(120, 28, 18, 0.2),
-    0 0 0 3px rgba(185, 52, 36, 0.18);
+    0 0 0 3px color-mix(in srgb, var(--red, #b93424) 20%, transparent);
 }
 
 .turnIdentity {
@@ -276,8 +296,8 @@
   height: 26px;
   padding: 0 9px;
   border-radius: 999px;
-  background: rgba(245, 234, 217, 0.78);
-  border: 1px solid rgba(64, 44, 36, 0.18);
+  background: color-mix(in srgb, var(--paper, #fffaf1) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink, #402c24) 18%, transparent);
   color: var(--ink, #402c24);
   font-size: 12.5px;
   font-weight: 650;
@@ -286,9 +306,9 @@
 }
 
 .timerPillLow {
-  background: rgba(155, 65, 43, 0.17);
-  border-color: rgba(155, 65, 43, 0.58);
-  color: #6b1f10;
+  background: color-mix(in srgb, var(--paper, #fffaf1) 84%, var(--red, #b93424) 16%);
+  border-color: color-mix(in srgb, var(--red, #b93424) 62%, transparent);
+  color: var(--red, #6b1f10);
   animation: timerLowPulse 1.25s ease-in-out infinite;
 }
 
@@ -311,8 +331,8 @@
 }
 
 .timerPillSkip {
-  background: rgba(64, 44, 36, 0.86);
-  border-color: rgba(255, 250, 241, 0.2);
+  background: var(--header-bg, var(--ink, #402c24));
+  border-color: color-mix(in srgb, var(--cream, #f5ead9) 24%, transparent);
   color: var(--cream, #f5ead9);
 }
 
@@ -323,14 +343,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: var(--ink, #402c24);
-  border: 1px solid rgba(255, 250, 241, 0.22);
+  background: var(--header-bg, var(--ink, #402c24));
+  border: 1px solid color-mix(in srgb, var(--cream, #f5ead9) 24%, transparent);
   color: var(--paper, #fffaf1);
   font-size: 12.5px;
   font-weight: 650;
   white-space: nowrap;
   flex: none;
-  box-shadow: 0 2px 6px rgba(45, 24, 16, 0.24);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
   transition:
     background-color 130ms ease,
     transform 100ms ease,
@@ -371,7 +391,7 @@
   gap: 6px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--ink, #402c24);
+  color: var(--table-ink, var(--ink, #402c24));
   white-space: nowrap;
   transition:
     background 130ms ease,
@@ -379,11 +399,11 @@
 }
 
 .undoBtn:not(:disabled):hover {
-  background: rgba(245, 234, 217, 0.24);
+  background: color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 12%, transparent);
 }
 
 .undoBtn:disabled {
-  opacity: 0.42;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -391,14 +411,14 @@
   height: 36px;
   padding: 0 13px;
   border-radius: 9px;
-  border: 1px solid rgba(64, 44, 36, 0.26);
-  background: rgba(245, 234, 217, 0.16);
+  border: 1px solid color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 28%, transparent);
+  background: color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 8%, transparent);
   display: inline-flex;
   align-items: center;
   gap: 7px;
   font-size: 14px;
   font-weight: 550;
-  color: var(--ink, #402c24);
+  color: var(--table-ink, var(--ink, #402c24));
   white-space: nowrap;
   transition:
     background 130ms ease,
@@ -407,12 +427,12 @@
 }
 
 .resetBtn:not(:disabled):hover {
-  background: rgba(245, 234, 217, 0.3);
-  border-color: rgba(64, 44, 36, 0.36);
+  background: color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 15%, transparent);
+  border-color: color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 40%, transparent);
 }
 
 .resetBtn:disabled {
-  opacity: 0.42;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -568,6 +588,18 @@
     grid-column: 1 / -1;
     grid-row: 1;
     width: 100%;
+  }
+
+  .turnCenterOwn:empty {
+    display: none;
+  }
+
+  .turnCenterSrOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   .turnPlaque {

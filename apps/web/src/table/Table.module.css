@@ -35,15 +35,10 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  background: radial-gradient(
-    ellipse 80% 72% at 50% 42%,
-    #c59b7e 0%,
-    var(--clay, #bf9478) 52%,
-    #b2876e 100%
-  );
+  background: var(--table-gradient);
   box-shadow:
-    inset 0 8px 18px rgba(56, 33, 21, 0.14),
-    inset 0 -8px 18px rgba(56, 33, 21, 0.12);
+    inset 0 8px 18px rgba(0, 0, 0, 0.14),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.12);
   overflow: hidden;
 }
 
@@ -58,7 +53,14 @@
   padding: 4px clamp(12px, 3vw, 40px) 16px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(64, 44, 36, 0.28) transparent;
+  scrollbar-color: color-mix(in srgb, var(--table-ink, var(--ink, #402c24)) 32%, transparent)
+    transparent;
+}
+
+/* Reserve breathing room so scrolled bottom stacks clear the Hand Spotlight crest/tab */
+.boardScrollOwnTurn {
+  padding-bottom: 60px;
+  scroll-padding-bottom: 60px;
 }
 
 .boardViewport {
@@ -95,21 +97,21 @@
   width: 70px;
   border-radius: 7px;
   box-shadow:
-    0 6px 14px rgba(54, 32, 20, 0.22),
-    0 2px 4px rgba(54, 32, 20, 0.14);
+    0 6px 14px rgba(0, 0, 0, 0.22),
+    0 2px 4px rgba(0, 0, 0, 0.14);
   transition: box-shadow 140ms ease;
 }
 
 .groupInvalid {
   box-shadow:
-    0 0 0 1.5px rgba(185, 52, 36, 0.46),
-    0 6px 14px rgba(54, 32, 20, 0.22);
+    0 0 0 1.5px color-mix(in srgb, var(--red, #b93424) 55%, transparent),
+    0 6px 14px rgba(0, 0, 0, 0.22);
 }
 
 .groupTarget {
   box-shadow:
     0 0 0 2.5px var(--accent, #9b412b),
-    0 8px 20px rgba(54, 32, 20, 0.28);
+    0 8px 20px rgba(0, 0, 0, 0.28);
   z-index: 8;
 }
 
@@ -235,7 +237,7 @@
   inset: 0 0 -10px;
   border-radius: 7px 7px 0 0;
   z-index: -1;
-  background: linear-gradient(155deg, #fffdf8 0%, var(--paper, #fffaf1) 70%, #f8efe0 100%);
+  background: var(--card-face);
   border: 1px solid rgba(64, 44, 36, 0.14);
   border-bottom: 0;
   box-shadow:
@@ -274,18 +276,26 @@
 
 .boardCardInteractive:hover::before,
 .boardCardInteractive:hover ~ .boardCard::before {
-  background: linear-gradient(155deg, #fffbf0 0%, #faebd4 100%);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--paper, #fffaf1) 100%, #fff 20%) 0%,
+    color-mix(in srgb, var(--paper, #fffaf1) 90%, var(--accent, #9b412b) 10%) 100%
+  );
 }
 
 .boardCardInteractive:hover::before {
-  border-color: rgba(155, 65, 43, 0.45);
+  border-color: color-mix(in srgb, var(--accent, #9b412b) 48%, transparent);
   box-shadow:
-    inset 0 2px 0 rgba(155, 65, 43, 0.65),
-    0 -1px 2px rgba(64, 44, 36, 0.1);
+    inset 0 2px 0 color-mix(in srgb, var(--accent, #9b412b) 68%, transparent),
+    0 -1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .boardCardSelected::before {
-  background: linear-gradient(155deg, #fff8ea 0%, #f7e4ca 100%) !important;
+  background: linear-gradient(
+    155deg,
+    var(--paper, #fffaf1) 0%,
+    color-mix(in srgb, var(--paper, #fffaf1) 86%, var(--accent, #9b412b) 14%) 100%
+  ) !important;
   border-color: var(--accent, #9b412b) !important;
 }
 
@@ -343,18 +353,44 @@
 }
 
 /* ============================================================
-   Bottom Cream Hand Rail
+   Bottom Hand Rail (Theme-Aware + Hand Spotlight State)
    ============================================================ */
 .handRail {
+  --rail-bg: var(--hand-bg, var(--cream, #f5ead9));
+  --rail-ink: var(--hand-ink, var(--ink, #402c24));
+  --rail-muted: color-mix(in srgb, var(--rail-ink) 68%, transparent);
+  --rail-accent: var(--hand-accent, var(--accent, #9b412b));
+  --rail-on-accent: var(--hand-accent-ink, var(--hand-bg, var(--paper, #fffaf1)));
+  --rail-border: color-mix(in srgb, var(--rail-ink) 14%, transparent);
+
   flex: none;
-  background: var(--cream, #f5ead9);
-  border-top: 1px solid rgba(64, 44, 36, 0.11);
+  background: var(--rail-bg);
+  border-top: 1px solid var(--rail-border);
+  color: var(--rail-ink);
   padding: 7px clamp(12px, 2vw, 32px) 10px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   position: relative;
   z-index: 5;
+  transition:
+    background-color 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 320ms ease;
+}
+
+.handRailSpotlight {
+  --rail-bg: var(--header-bg, #4c291b);
+  --rail-ink: var(--cream, #f9edda);
+  --rail-muted: color-mix(in srgb, var(--cream, #f9edda) 76%, transparent);
+  --rail-accent: var(--brand-gold, #eba65d);
+  --rail-on-accent: var(--header-bg, #4c291b);
+  --rail-border: color-mix(in srgb, var(--brand-gold, #eba65d) 78%, var(--cream, #f9edda) 22%);
+  border-top-width: 1px;
+  box-shadow:
+    0 -6px 22px rgba(24, 12, 8, 0.22),
+    inset 0 1px 0 color-mix(in srgb, var(--brand-gold, #eba65d) 30%, transparent);
 }
 
 .handHeader {
@@ -377,9 +413,10 @@
   font-size: 13px;
   line-height: 1.3;
   text-align: center;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--header-bg, var(--ink, #402c24));
+  color: var(--paper, #fffaf1);
   pointer-events: none;
+  z-index: 7;
 }
 
 .handHeader .locateNotice[data-busy='true'] {
@@ -389,12 +426,28 @@
   max-width: 95%;
 }
 
+.handRail[data-turn-cue='spotlight'] .handHeader .locateNotice[data-busy='true'] {
+  bottom: calc(100% + 66px);
+}
+
+.handRail[data-turn-cue='settled'] .handHeader .locateNotice[data-busy='true'] {
+  bottom: calc(100% + 42px);
+}
+
 @media (max-width: 1024px) {
   .locateNotice {
     top: auto;
     bottom: calc(100% + 16px);
     transform: translateX(-50%);
     max-width: 95%;
+  }
+
+  .handRail[data-turn-cue='spotlight'] .locateNotice {
+    bottom: calc(100% + 66px);
+  }
+
+  .handRail[data-turn-cue='settled'] .locateNotice {
+    bottom: calc(100% + 42px);
   }
 }
 
@@ -420,11 +473,11 @@
 }
 
 .meBlock[aria-current] .avatar {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--rail-accent);
   outline-offset: 3px;
 }
 .meBlock[aria-current] .youTag {
-  color: var(--accent);
+  color: var(--rail-accent);
   font-weight: 700;
 }
 .hostCrown {
@@ -434,9 +487,9 @@
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: var(--ink, #402c24);
-  color: var(--cream, #f5ead9);
-  border: 1.5px solid var(--cream, #f5ead9);
+  background: var(--rail-ink);
+  color: var(--rail-bg);
+  border: 1.5px solid var(--rail-bg);
   display: grid;
   place-items: center;
 }
@@ -449,7 +502,7 @@
   font-size: 14.5px;
   font-weight: 650;
   line-height: 1.2;
-  color: var(--ink, #402c24);
+  color: var(--rail-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -457,7 +510,7 @@
 
 .youTag {
   font-weight: 450;
-  color: rgba(64, 44, 36, 0.6);
+  color: var(--rail-muted);
   margin-left: 4px;
 }
 
@@ -467,7 +520,7 @@
   align-items: center;
   gap: 5px;
   font-size: 12.5px;
-  color: rgba(64, 44, 36, 0.68);
+  color: var(--rail-muted);
 }
 
 /* Center Selection / Action Bar */
@@ -481,7 +534,7 @@
 .selText {
   font-size: 14px;
   font-weight: 600;
-  color: var(--accent, #9b412b);
+  color: var(--rail-accent);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -493,29 +546,29 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: rgba(155, 65, 43, 0.78);
+  color: color-mix(in srgb, var(--rail-accent) 82%, transparent);
   transition:
     background 120ms ease,
     color 120ms ease;
 }
 
 .clearBtn:hover {
-  background: rgba(155, 65, 43, 0.12);
-  color: var(--accent, #9b412b);
+  background: color-mix(in srgb, var(--rail-accent) 16%, transparent);
+  color: var(--rail-accent);
 }
 
 .playMeldBtn {
   height: 34px;
   padding: 0 15px;
   border-radius: 9px;
-  background: var(--accent, #9b412b);
-  color: var(--paper, #fffaf1);
+  background: var(--rail-accent);
+  color: var(--rail-on-accent);
   font-size: 13.5px;
   font-weight: 650;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 2px 6px rgba(155, 65, 43, 0.28);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
   transition:
     filter 120ms ease,
     transform 100ms ease,
@@ -541,7 +594,7 @@
   padding: 0 11px;
   border-radius: 8px;
   background: var(--paper, #fffaf1);
-  border: 1px solid rgba(155, 65, 43, 0.34);
+  border: 1px solid color-mix(in srgb, var(--accent, #9b412b) 38%, transparent);
   color: var(--accent, #9b412b);
   font-size: 13px;
   font-weight: 600;
@@ -552,7 +605,7 @@
 }
 
 .splitActionBtn:hover {
-  background: #fdf3e4;
+  background: color-mix(in srgb, var(--paper, #fffaf1) 92%, var(--accent, #9b412b) 8%);
 }
 
 /* Right Sort Controls */
@@ -567,7 +620,7 @@
 .sortLabel {
   font-size: 13.5px;
   font-weight: 500;
-  color: rgba(64, 44, 36, 0.66);
+  color: var(--rail-muted);
 }
 
 .sortGroup {
@@ -575,10 +628,10 @@
   align-items: stretch;
   height: 34px;
   background: var(--paper, #fffaf1);
-  border: 1px solid rgba(64, 44, 36, 0.16);
+  border: 1px solid color-mix(in srgb, var(--ink, #402c24) 16%, transparent);
   border-radius: 9px;
   overflow: hidden;
-  box-shadow: 0 1px 2px rgba(64, 44, 36, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 .sortBtn {
@@ -593,11 +646,11 @@
 }
 
 .sortBtn + .sortBtn {
-  border-left: 1px solid rgba(64, 44, 36, 0.14);
+  border-left: 1px solid color-mix(in srgb, var(--ink, #402c24) 14%, transparent);
 }
 
 .sortBtn:hover {
-  background: rgba(191, 148, 120, 0.16);
+  background: color-mix(in srgb, var(--table-bg, var(--clay, #bf9478)) 18%, transparent);
 }
 
 /* ============================================================
@@ -616,7 +669,7 @@
 .handEmpty {
   margin: auto;
   font-size: 14px;
-  color: rgba(64, 44, 36, 0.6);
+  color: var(--rail-muted);
   font-style: italic;
 }
 
@@ -624,11 +677,11 @@
   position: absolute;
   bottom: 0;
   border-radius: 8px;
-  background: linear-gradient(155deg, #fffdf8 0%, var(--paper, #fffaf1) 70%, #f8efe0 100%);
+  background: var(--card-face);
   border: 1px solid rgba(64, 44, 36, 0.15);
   box-shadow:
-    0 3px 8px rgba(64, 44, 36, 0.12),
-    0 1px 2px rgba(64, 44, 36, 0.08),
+    0 3px 8px rgba(0, 0, 0, 0.14),
+    0 1px 2px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
   color: var(--ink, #402c24);
   touch-action: none;
@@ -643,16 +696,16 @@
 .handCard:hover {
   transform: translateY(-6px);
   box-shadow:
-    0 8px 16px rgba(64, 44, 36, 0.16),
-    0 2px 4px rgba(64, 44, 36, 0.1);
+    0 8px 16px rgba(0, 0, 0, 0.2),
+    0 2px 4px rgba(0, 0, 0, 0.12);
 }
 
 .handCardSelected {
   transform: translateY(-14px);
-  outline: 3px solid var(--accent, #9b412b);
+  outline: 3px solid var(--rail-accent);
   box-shadow:
-    0 12px 22px rgba(64, 32, 20, 0.2),
-    0 2px 6px rgba(155, 65, 43, 0.18);
+    0 12px 22px rgba(0, 0, 0, 0.24),
+    0 2px 6px color-mix(in srgb, var(--rail-accent) 26%, transparent);
 }
 
 .handCard::after,
@@ -682,7 +735,7 @@
 }
 
 .handCard:focus-visible {
-  outline: 2.5px solid var(--accent, #9b412b);
+  outline: 2.5px solid var(--rail-accent);
   outline-offset: 2px;
   z-index: 20 !important;
 }
@@ -694,10 +747,10 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--accent, #9b412b);
-  color: var(--paper, #fffaf1);
-  border: 2px solid var(--cream, #f5ead9);
-  box-shadow: 0 2px 5px rgba(64, 24, 16, 0.28);
+  background: var(--rail-accent);
+  color: var(--rail-on-accent);
+  border: 2px solid var(--rail-bg);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -708,8 +761,8 @@
   bottom: 4px;
   width: 3px;
   border-radius: 99px;
-  background: var(--accent, #9b412b);
-  box-shadow: 0 0 0 1.5px var(--cream, #f5ead9);
+  background: var(--rail-accent);
+  box-shadow: 0 0 0 1.5px var(--rail-bg);
   pointer-events: none;
   z-index: 30;
 }
@@ -738,7 +791,7 @@
 .floatingHandCard {
   position: relative;
   border-radius: 8px;
-  background: linear-gradient(155deg, #fffdf8 0%, var(--paper, #fffaf1) 70%, #f8efe0 100%);
+  background: var(--card-face);
   border: 2px solid var(--accent, #9b412b);
   color: var(--ink, #402c24);
 }
@@ -781,6 +834,23 @@
   }
 }
 
+@media (max-width: 580px) {
+  .boardScrollOwnTurn {
+    padding-bottom: 48px;
+    scroll-padding-bottom: 48px;
+  }
+
+  .handRail[data-turn-cue='spotlight'] .locateNotice,
+  .handRail[data-turn-cue='spotlight'] .handHeader .locateNotice[data-busy='true'] {
+    bottom: calc(100% + 52px);
+  }
+
+  .handRail[data-turn-cue='settled'] .locateNotice,
+  .handRail[data-turn-cue='settled'] .handHeader .locateNotice[data-busy='true'] {
+    bottom: calc(100% + 36px);
+  }
+}
+
 @media (max-width: 699px) {
   .handStage {
     height: 104px;
@@ -808,4 +878,31 @@
 .handStage:has(.handEmpty) {
   height: auto;
   padding: 0;
+}
+
+@media (max-height: 500px) and (min-width: 540px) {
+  .boardScrollOwnTurn {
+    padding-bottom: 16px;
+    scroll-padding-bottom: 16px;
+  }
+  .handRail[data-turn-cue] .handHeader {
+    grid-template-columns: minmax(0, 1fr) 186px minmax(0, 1fr);
+  }
+  .handRail[data-turn-cue] .sortCluster {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .handRail[data-turn-cue] .selectionBar {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: center;
+  }
+  .handRail[data-turn-cue] .selectionBar:empty {
+    display: none;
+  }
+  .handRail[data-turn-cue] .locateNotice {
+    top: auto;
+    bottom: calc(100% + 16px);
+    transform: translateX(-50%);
+  }
 }
