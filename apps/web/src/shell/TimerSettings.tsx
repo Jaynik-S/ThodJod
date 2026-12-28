@@ -93,8 +93,9 @@ export function TimerSettings({
                   <span className={styles.toggleLabel}>Grace</span>
                   <span className={styles.toggleHint}>
                     {grace
-                      ? 'Play continues at zero. A host skip resets the board, draws one and passes.'
-                      : 'At zero, restore the starting board, draw one card, and pass the turn.'}
+                      ? 'Play continues at zero. A host skip draws one and passes.'
+                      : 'At zero, draw one card and pass the turn.'}{' '}
+                    Only invalid boards reset.
                   </span>
                 </span>
                 <input

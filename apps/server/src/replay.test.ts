@@ -92,13 +92,28 @@ it('archives only public rearrangements on manual draw and expires them with the
   expect(r.replays).toEqual({})
 })
 
-it('discards rolled back edits on timeout and handles legacy mid-turn drafts', () => {
+it('commits valid edits, discards rolled back invalid edits on timeout, and handles legacy mid-turn drafts', () => {
   const { r, move, act } = fixture()
   act({ type: 'timer', timer: { seconds: 5, mode: 'auto' } })
   move(101)
   tick(r, 5002)
   expect(r.replayDraft).toBeUndefined()
-  expect(r.replays).toBeUndefined()
+  expect(r.replays![1]).toEqual({
+    start: [{ x: 0, y: 0, cards: [0, 1, 2] }],
+    changes: [{ removed: [0], added: [[0, { x: 101, y: 0, cards: [0, 1, 2] }]] }],
+  })
+  expect(r.history.at(-1)).toMatchObject({
+    text: 'Alex drew automatically',
+    replayTurn: 1,
+  })
+  act({ type: 'move', card: 1, to: null, index: 0, x: 240, y: 0 })
+  tick(r, 10004)
+  expect(r.replayDraft).toBeUndefined()
+  expect(r.replays![2]).toBeUndefined()
+  expect(r.history.at(-1)).toEqual({
+    at: 10004,
+    text: 'Maya drew automatically — starting board restored',
+  })
   move(102)
   delete r.replayDraft
   act({ type: 'draw' })

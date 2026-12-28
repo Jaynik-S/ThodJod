@@ -897,7 +897,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                             }}
                             data-card={cardId}
                             data-located={located?.includes(cardId) || undefined}
-                            aria-label={`${cardAriaLabel(cardId)}${!valid ? ', incomplete meld' : ''}`}
+                            aria-label={`${cardAriaLabel(cardId)}${!valid ? ', incomplete set' : ''}`}
                             aria-pressed={stackSelected || isSelectedSuffix || undefined}
                             disabled={!controls.canManipulate}
                             className={[
@@ -944,8 +944,8 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                       {!valid && (
                         <span
                           className={styles.invalidBadge}
-                          aria-label="Invalid meld"
-                          title="Incomplete or invalid meld"
+                          aria-label="Invalid set"
+                          title="Incomplete or invalid set"
                         >
                           !
                         </span>

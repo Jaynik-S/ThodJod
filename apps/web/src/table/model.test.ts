@@ -363,7 +363,7 @@ describe('ThodJod table interaction logic', () => {
       expect(synced).toEqual([c3, c2, cDrawn])
     })
 
-    it('sorts deterministically by Rank and by Suit (spades, hearts, clubs, diamonds)', () => {
+    it('sorts deterministically by Rank and by Suit (diamonds, hearts, clubs, spades)', () => {
       const hand = [
         cardId(7, 3),
         cardId(1, 0),
@@ -638,14 +638,14 @@ describe('ThodJod table interaction logic', () => {
       expect(badMeld.showPlayMeld).toBe(true)
       expect(badMeld.canPlayMeld).toBe(false)
 
-      // Invalid board disables Draw 1 and Play, while Undo/Reset stay enabled when dirty
+      // An invalid board blocks Play but can be discarded by drawing
       const invalidBoard = getControlsState(
         makeRoomView({ game: { valid: false, dirty: true, canUndo: true } }),
         false,
         validSet,
         isMeld,
       )
-      expect(invalidBoard.canDraw).toBe(false)
+      expect(invalidBoard.canDraw).toBe(true)
       expect(invalidBoard.canPlayMeld).toBe(false)
       expect(invalidBoard.canUndo).toBe(true)
       expect(invalidBoard.canReset).toBe(true)

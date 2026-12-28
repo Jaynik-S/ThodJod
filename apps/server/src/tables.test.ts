@@ -285,7 +285,7 @@ describe('authoritative room commands', () => {
     expect(host.room.game!.dirty).toBe(false)
     expect(host.room.game!.active).not.toBe(c.room.me)
     const lastLog = host.room.history.at(-1)!
-    expect(lastLog.text).toMatch(/drew automatically$/)
+    expect(lastLog.text).toMatch(/drew automatically — starting board restored$/)
     expect(lastLog.cards).toBeUndefined()
     expect(lastLog.groups).toBeUndefined()
     assertConservation(saved().game!)
@@ -354,7 +354,9 @@ describe('authoritative room commands', () => {
     ])
     expect(host.room.game!.board).toEqual([{ x: 100, y: 80, cards: [0, 1, 2, 3] }])
     expect(host.room.game!.dirty).toBe(false)
-    expect(host.room.history.at(-1)!.text).toMatch(/was skipped and drew a card$/)
+    expect(host.room.history.at(-1)!.text).toMatch(
+      /was skipped and drew a card — starting board restored$/,
+    )
     assertConservation(saved().game!)
 
     // Fresh deadline on next turn: immediate skip is rejected
@@ -618,7 +620,7 @@ describe('authoritative room commands', () => {
     g.pile = Array.from({ length: 156 }, (_, i) => i).filter((n) => !used.has(n))
 
     const historyLenBefore = r.history.length
-    expect(() => act(first, { type: 'meld', cards: [0, 1, 13] })).toThrow()
+    expect(() => act(first, { type: 'meld', cards: [0, 1, 13] })).toThrow(/valid set/)
     expect(r.history).toHaveLength(historyLenBefore)
 
     act(first, { type: 'meld', cards: [2, 0, 1] })

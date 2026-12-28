@@ -59,6 +59,8 @@ export function TurnRail({
   const hostSkipEnabled = canHostSkipTurn(room, timerState, pending)
   const hasTimerCluster = Boolean(timerState.label || showHostSkip || timerState.skipLabel)
 
+  const drawLabel = `Draw 1 (${game.pileCount} left)`
+  const drawHint = game.valid ? drawLabel : `${drawLabel} and restore the starting board`
   const drawOvertime = canDraw && timerState.isOvertime
   const drawLowPulse = canDraw && timerState.isLowTime
 
@@ -146,8 +148,8 @@ export function TurnRail({
             .join(' ')}
           onClick={onDraw}
           disabled={!canDraw}
-          aria-label={`Draw 1 (${game.pileCount} left)`}
-          title={canDraw ? `Draw 1 card (${game.pileCount} left)` : undefined}
+          aria-label={canDraw ? drawHint : drawLabel}
+          title={canDraw ? drawHint : undefined}
         >
           <span className={styles.drawArt} aria-hidden="true">
             <DeckCardIcon empty={game.pileCount === 0} />

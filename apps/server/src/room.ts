@@ -174,12 +174,20 @@ function updateGame(
   if (!g.active || previous?.turn !== g.turn) setTimer(r, now)
   if (!g.active) log(r, now, 'Game over')
 }
+
+function drawEntry(r: Room, g: Game, next: Game, description: string) {
+  const text = g.pile.length ? description : 'The draw pile is empty'
+  // A discarded draft must never become a public turn replay.
+  if (!validBoard(g.board)) return { text: text + ' — starting board restored' }
+  const replayTurn = recordTurn(r, g, next, 'draw')
+  return replayTurn ? { text, replayTurn } : { text }
+}
+
 function forceDraw(r: Room, g: Game, now: number, skipped: boolean) {
   const name = r.players.find((s) => s.id === g.active)!.name
-  const entry = g.pile.length
-    ? name + (skipped ? ' was skipped and drew a card' : ' drew automatically')
-    : 'The draw pile is empty'
-  updateGame(r, autoDraw(g, now), now, entry, true)
+  const text = name + (skipped ? ' was skipped and drew a card' : ' drew automatically')
+  const next = autoDraw(g, now)
+  updateGame(r, next, now, drawEntry(r, g, next, text), true)
 }
 function checkDeal(r: Room, size: number) {
   requireRule(
@@ -311,25 +319,22 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       } catch {
         throw new Refused(
           a.type === 'meld'
-            ? 'Play three cards forming one valid meld on a valid table.'
+            ? 'Play three cards forming one valid set on a valid table.'
             : 'That move is invalid. Check the table and try again.',
         )
+      }
+      if (a.type === 'draw') {
+        updateGame(r, next, now, drawEntry(r, g, next, p.name + ' drew a card'))
+        break
       }
       const entry =
         a.type === 'play'
           ? playedEntry(p.name, [a.card], next.board)
           : a.type === 'meld'
             ? playedEntry(p.name, a.cards, next.board)
-            : a.type === 'draw'
-              ? g.pile.length
-                ? p.name + ' drew a card'
-                : 'The draw pile is empty'
-              : undefined
+            : undefined
       const replayTurn = recordTurn(r, g, next, a.type)
-      const recorded = entry && replayTurn
-        ? { ...(typeof entry === 'string' ? { text: entry } : entry), replayTurn }
-        : entry
-      updateGame(r, next, now, recorded)
+      updateGame(r, next, now, entry && replayTurn ? { ...entry, replayTurn } : entry)
     }
   }
   r.recent.push(key)

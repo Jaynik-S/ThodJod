@@ -623,7 +623,7 @@ export function getControlsState(
   return {
     isMyTurn,
     canManipulate,
-    canDraw: canManipulate && game !== null && game.valid && game.pileCount > 0,
+    canDraw: canManipulate && game !== null && game.pileCount > 0,
     canUndo: canManipulate && game !== null && game.canUndo,
     canReset: canManipulate && game !== null && game.dirty,
     canPlayMeld: canManipulate && meldLegal,

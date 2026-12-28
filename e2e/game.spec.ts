@@ -580,16 +580,17 @@ test('split, rejoin, reset and recover draft after a process crash, then play th
         [0, 1],
         [2, 3, 4],
       ])
-    await expect(draw(page)).toBeDisabled()
+    await expect(draw(page)).toHaveAccessibleName(/restore the starting board/i)
+    await expect(draw(page)).toBeEnabled()
   }
   await separate()
   await card(page, 2).click({ position: { x: 26, y: 9 } })
   await card(page, 1).click({ position: { x: 26, y: 60 } })
-  await expect(draw(page)).toBeEnabled()
+  await expect(draw(page)).toHaveAccessibleName(/^Draw 1 \(\d+ left\)$/)
   expect((await game()).board.map((g) => g.cards)).toEqual([[0, 1, 2, 3, 4]])
   await separate()
   await page.getByRole('button', { name: /reset turn/i }).click()
-  await expect(draw(page)).toBeEnabled()
+  await expect(draw(page)).toHaveAccessibleName(/^Draw 1 \(\d+ left\)$/)
   expect((await game()).board).toEqual(split.r.game!.board)
   await separate()
   const draft = await game()
@@ -638,6 +639,15 @@ test('split, rejoin, reset and recover draft after a process crash, then play th
   for (const id of [13, 14, 15])
     await expect(card(page, id)).toHaveAttribute('data-located', 'true')
   await page.screenshot({ path: test.info().outputPath('located.png') })
+
+  // The split is invalid. Drawing must discard it and pass exactly one card to the actor.
+  await expect(draw(other)).toHaveAccessibleName(/restore the starting board/i)
+  await draw(other).click()
+  await expect(draw(page)).toBeEnabled()
+  const restored = await game()
+  expect(restored.board).toEqual(after.board)
+  expect(restored.hands[after.active!]).toEqual([...after.hands[after.active!], after.pile[0]])
+  expect(restored.pile).toEqual(after.pile.slice(1))
   await page.close()
   await other.close()
 })
@@ -723,7 +733,8 @@ test('crowded 23-stack table with a full run', async ({ browser }) => {
   await card(page, 45).click()
   await card(page, 2 + 52).click({ position: { x: 24, y: 60 } })
   await board(page).click({ position: { x: 477, y: 195 } })
-  await expect(draw(page)).toBeDisabled()
+  await expect(draw(page)).toHaveAccessibleName(/restore the starting board/i)
+  await expect(draw(page)).toBeEnabled()
   await expect.poll(async () => (await saved('CROWD')).game!.board.length).toBe(24)
   await configureTimer(page, 'auto')
   await expect(opponents[0].getByRole('timer')).toBeVisible()
@@ -784,7 +795,7 @@ async function configureTimer(page: Page, mode: 'auto' | 'grace' | 'off') {
   await page.getByRole('button', { name: 'Apply timer' }).click()
   await page.keyboard.press('Escape')
 }
-test('Grace permits continued editing at zero until the host skips, then resets', async ({
+test('Grace permits continued editing at zero until the host skips an invalid board', async ({
   browser,
 }) => {
   const host = await restore(browser, grace)
@@ -821,7 +832,8 @@ test('Grace permits continued editing at zero until the host skips, then resets'
   await card(active, 2).click({ position: { x: 28, y: 10 } })
   await board(active).click({ position: { x: 700, y: 150 } })
   await expect.poll(async () => (await saved('GRACE')).game!.board.length).toBe(2)
-  await expect(draw(active)).toBeDisabled()
+  await expect(draw(active)).toHaveAccessibleName(/restore the starting board/i)
+  await expect(draw(active)).toBeEnabled()
   await skip(host).click()
   await expect(draw(host)).toBeEnabled()
   await expect(skip(host)).toHaveCount(0)
@@ -874,8 +886,10 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
     const drawn = (await saved('SORTS')).game!.pile[0]
     const expected = [...before, drawn]
     const suitOrder = (id: number) => [3, 1, 2, 0].indexOf(suit(id))
-    if (mode === 'Rank') expected.sort((a, b) => rank(a) - rank(b) || suitOrder(a) - suitOrder(b) || a - b)
-    if (mode === 'Suit') expected.sort((a, b) => suitOrder(a) - suitOrder(b) || rank(a) - rank(b) || a - b)
+    if (mode === 'Rank')
+      expected.sort((a, b) => rank(a) - rank(b) || suitOrder(a) - suitOrder(b) || a - b)
+    if (mode === 'Suit')
+      expected.sort((a, b) => suitOrder(a) - suitOrder(b) || rank(a) - rank(b) || a - b)
     await draw(page).click()
     await expect(highlight(page)).toHaveAttribute('data-card', String(drawn))
     await expect.poll(ids).toEqual(expected)

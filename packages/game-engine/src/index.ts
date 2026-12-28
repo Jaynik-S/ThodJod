@@ -127,12 +127,13 @@ function commitAndAdvance(
   }
 }
 
-function finishDraw(game: Game, actor: string, committedBoard: Group[], now: number): Game {
+function finishDraw(game: Game, actor: string, now: number): Game {
   const actorIdx = game.order.indexOf(actor)
   if (actorIdx === -1) {
     throw new Error('Active player is not in rotation')
   }
 
+  const committedBoard = cloneBoard(validBoard(game.board) ? game.board : game.turnStart)
   const nextHands = cloneHands(game.hands)
 
   const drawn = game.pile[0]
@@ -403,7 +404,7 @@ function applyPlay(
   }
 
   if (!validBoard(nextBoard)) {
-    throw new Error('Board must contain only valid melds')
+    throw new Error('Board must contain only valid sets')
   }
 
   const nextHands = cloneHands(game.hands)
@@ -419,7 +420,7 @@ function applyMeld(
   now: number,
 ): Game {
   if (action.cards.length !== 3) {
-    throw new Error('A new meld must contain exactly 3 cards')
+    throw new Error('A new set must contain exactly 3 cards')
   }
 
   const hand = game.hands[actor]
@@ -431,7 +432,7 @@ function applyMeld(
   for (let i = 0; i < action.cards.length; i++) {
     const card = action.cards[i]!
     if (!isValidCardId(card) || seen.has(card)) {
-      throw new Error('Invalid cards for meld')
+      throw new Error('Invalid cards for set')
     }
     if (!hand.includes(card)) {
       throw new Error('Selected cards must be in your hand')
@@ -441,11 +442,11 @@ function applyMeld(
 
   const sorted = sortMeld(action.cards)
   if (!isMeld(sorted)) {
-    throw new Error('Selected cards do not form a valid meld')
+    throw new Error('Selected cards do not form a valid set')
   }
 
   if (!validBoard(game.board)) {
-    throw new Error('Board must contain only valid melds')
+    throw new Error('Board must contain only valid sets')
   }
 
   const pos = findOpenSpace(game.board, sorted.length)
@@ -453,7 +454,7 @@ function applyMeld(
   nextBoard.push({ x: pos.x, y: pos.y, cards: sorted })
 
   if (!validBoard(nextBoard)) {
-    throw new Error('Board must contain only valid melds')
+    throw new Error('Board must contain only valid sets')
   }
 
   const nextHands = cloneHands(game.hands)
@@ -478,12 +479,8 @@ export function apply(game: Game, actor: string, action: GameAction, now: number
       return applyPlay(game, actor, action, now)
     case 'meld':
       return applyMeld(game, actor, action, now)
-    case 'draw': {
-      if (!validBoard(game.board)) {
-        throw new Error('Board must contain only valid melds')
-      }
-      return finishDraw(game, actor, cloneBoard(game.board), now)
-    }
+    case 'draw':
+      return finishDraw(game, actor, now)
     case 'undo': {
       if (game.undo.length === 0) {
         throw new Error('Nothing to undo')
@@ -528,7 +525,7 @@ export { autoDraw as skip }
 export function autoDraw(game: Game, now: number): Game {
   const active = assertActiveGame(game)
   assertFiniteNumber(now, 'Invalid timestamp')
-  return finishDraw(game, active, cloneBoard(game.turnStart), now)
+  return finishDraw(game, active, now)
 }
 
 export function removePlayer(game: Game, id: string, seed: Entropy, now: number): Game {

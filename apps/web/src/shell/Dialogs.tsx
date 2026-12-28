@@ -62,13 +62,12 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
             <h3 className={styles.ruleHeading}>Valid sets</h3>
             <ul className={styles.ruleList}>
               <li>
-                A <strong>same-rank set</strong> has 3 or 4 cards of the same rank in{' '}
+                A <strong>same-rank set</strong> has 3 or 4 cards in{' '}
                 <strong>distinct suits</strong>.
               </li>
               <li>
-                A <strong>same-suit run</strong> has 3 or more consecutive ascending cards of the{' '}
-                <strong>same suit</strong>. Ace can be low (<strong>A-2-3</strong>) or high (
-                <strong>Q-K-A</strong>), with <strong>no wrap-around</strong>.
+                A <strong>same-suit run</strong> has 3 or more consecutive cards. Ace can be low
+                (<strong>A-2-3</strong>) or high (<strong>Q-K-A</strong>), with <strong>no wrap-around</strong>.
               </li>
             </ul>
           </div>
@@ -87,13 +86,13 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
                 <strong>draw one</strong>.
               </li>
               <li>
-                The <strong>entire board must be valid</strong> before a play completes your turn.
+                The <strong>entire board must be valid</strong> to play cards. Drawing keeps a
+                valid board or restores the starting board if any set is invalid.
               </li>
               <li>
                 With <strong>Grace</strong> on, you can keep playing at zero until the host skips
-                your turn. With Grace off, your turn ends at zero. Either way, a forced turn end
-                undoes your edits and draws one card for you. The same applies after 60 seconds
-                disconnected on your turn while others are online.
+                your turn. With Grace off, your turn ends at zero. Both trigger the same draw rule,
+                as does being disconnected for 60 seconds while others are online.
               </li>
               <li>
                 Rank and Suit keep new cards sorted until you drag a card to reorder your hand.

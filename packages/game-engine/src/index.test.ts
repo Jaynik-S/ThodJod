@@ -226,8 +226,16 @@ describe('mandatory split/join/reset/duplicate-3 play workflow & singletons', ()
     expect(split1.startedAt).toBe(1000)
     assertConservation(split1)
 
-    // Cannot draw or meld while board is invalid
-    expect(() => apply(split1, 'alice', { type: 'draw' }, 1150)).toThrow()
+    // Manual draw while board is invalid restores turn start, draws one, and advances
+    const invalidDrawn = apply(split1, 'alice', { type: 'draw' }, 1150)
+    expect(invalidDrawn.board).toEqual(initial.board)
+    expect(invalidDrawn.turnStart).toEqual(initial.board)
+    expect(invalidDrawn.undo).toEqual([])
+    expect(invalidDrawn.hands['alice']).toEqual([...initial.hands['alice']!, initial.pile[0]!])
+    expect(invalidDrawn.pile).toEqual(initial.pile.slice(1))
+    expect(invalidDrawn.turn).toBe(4)
+    expect(invalidDrawn.active).toBe('bob')
+    assertConservation(invalidDrawn)
 
     // 2. Join [3,4,5] back onto [A,2]
     const joined = apply(
@@ -721,7 +729,7 @@ describe('timer helpers: skip and autoDraw', () => {
     assertConservation(skipped)
   })
 
-  it('autoDraw rolls back dirty draft, draws a card, and handles draw exhaustion', () => {
+  it('autoDraw restores dirty invalid draft, draws a card, and handles draw exhaustion', () => {
     const g = makeGame({
       order: ['p1', 'p2'],
       active: 'p1',
@@ -755,6 +763,61 @@ describe('timer helpers: skip and autoDraw', () => {
     expect(exhausted.placements[0]!.id).toBe('p1')
     expect(exhausted.placements[0]!.rank).toBe(1)
     assertConservation(exhausted)
+  })
+
+  it.each([
+    {
+      name: 'manual draw',
+      run: (g: Game, now: number) => apply(g, g.active!, { type: 'draw' }, now),
+    },
+    { name: 'grace host skip', run: (g: Game, now: number) => skip(g, now) },
+    { name: 'no-grace autoDraw', run: (g: Game, now: number) => autoDraw(g, now) },
+  ])('$name commits valid boards, restores invalid boards, and handles exhaustion', ({ run }) => {
+    for (const validity of ['valid', 'invalid'] as const) {
+      for (const pileLimit of [0, 1, 2]) {
+        const g = makeGame({
+          order: ['p1', 'p2'],
+          active: 'p1',
+          board: [{ x: 50, y: 60, cards: [1, 2, 3, 4, 5, 6].map((rank) => card(rank, 0)) }],
+          hands: { p1: [card(5, 1)], p2: [card(6, 1), card(7, 1)] },
+          pileLimit,
+          turn: 2,
+          startedAt: 1000,
+        })
+        // Split the run into two trios or leave a pair behind.
+        const splitCard = card(validity === 'valid' ? 4 : 3, 0)
+        const edited = apply(
+          g,
+          'p1',
+          { type: 'move', card: splitCard, to: null, index: 0, x: 220, y: 90 },
+          1100,
+        )
+        expect(edited.board).toHaveLength(2)
+        expect(validBoard(edited.board)).toBe(validity === 'valid')
+
+        const next = run(edited, 2000)
+        const expectedBoard = validity === 'valid' ? edited.board : g.turnStart
+        expect(next.board).toEqual(expectedBoard)
+        expect(next.turnStart).toEqual(expectedBoard)
+        expect(validBoard(next.board)).toBe(true)
+        expect(next.undo).toEqual([])
+        expect(next.turn).toBe(3)
+        expect(next.startedAt).toBe(2000)
+        expect(next.hands['p1']).toEqual([...g.hands['p1']!, ...g.pile.slice(0, 1)])
+        expect(next.pile).toEqual(g.pile.slice(1))
+        if (pileLimit <= 1) {
+          expect(next.active).toBeNull()
+          expect(next.order).toEqual([])
+          expect(next.placements).toEqual([
+            { id: 'p1', rank: 1 },
+            { id: 'p2', rank: 2 },
+          ])
+        } else {
+          expect(next.active).toBe('p2')
+        }
+        assertConservation(next)
+      }
+    }
   })
 })
 
@@ -975,7 +1038,7 @@ describe('property-based invariants (fast-check)', () => {
                 next = apply(game, actor, action, now)
               }
             } catch (err) {
-              if (['skip', 'autoDraw', 'remove'].includes(step.kind)) throw err
+              if (['draw', 'skip', 'autoDraw', 'remove'].includes(step.kind)) throw err
               expect(err).toBeInstanceOf(Error)
               expect(game).toEqual(snapshotBefore)
               continue

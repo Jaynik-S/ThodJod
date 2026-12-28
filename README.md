@@ -26,18 +26,18 @@ Choose **Create room** and share the five-character code or use **Copy link**. A
 
 Pick a critter and color. The host can set **Cards per player** in the lobby (3–30, default 16). At least one of the 156 cards must remain in the draw pile. If more players join, the host may need to lower the setting before starting. Once two players are seated, the host can lock the room and press **Start game**. A random player goes first.
 
-A **set** has three or four cards of one rank in different suits. A **run** has at least three consecutive cards of one suit. Aces can go low or high, but K–A–2 cannot wrap around.
+A **same-rank set** has three or four cards in different suits. A **same-suit run** has at least three consecutive cards. Aces can go low or high, but K–A–2 cannot wrap around.
 
 | On your turn | What to do |
 | --- | --- |
 | Open a stack | Select three cards in any order and choose **Play**. |
 | Rearrange the table | Drag a card and everything below it, or click the card and then its destination. Aim at the top edge to prepend or the bottom card to append. |
 | Change your mind | **Undo** steps back through 40 edits. **Reset turn** restores the starting board. |
-| Finish your turn | Add one hand card to a stack, play a new trio or **Draw 1**. Every stack must be valid before the turn passes. |
+| Finish your turn | Add one hand card to a stack, play a new trio or **Draw 1**. Plays require a valid board. Drawing keeps valid edits or restores the starting board if any set is invalid. |
 
 **Try a split.** From a 3♥–9♥ run, move 7♥–9♥ to open space. Slide the exposed 6♥ onto a set of three sixes. That leaves two valid runs. Play 2♥ from your hand above 3♥ to finish.
 
-**Rank** and **Suit** sort future draws too. Drag sideways for manual order. **History** finds the exact card played, even among identical copies. It keeps drawn cards private.
+**Suit** sorts ♦ → ♥ → ♣ → ♠. **Rank** breaks ties in that order. Both sort future draws too. Drag sideways for manual order. **History** finds the exact card played, even among identical copies. It keeps drawn cards private.
 
 **Miss Review** opens as soon as you empty your hand. Choose a finisher and step through turns where they drew despite having a legal play. Cycle through the options and press **Play** to see the stacks move before the card lands. Identical copies light up together and count as one choice. **Spectate live** takes you back to the table. Once the game ends, everyone can review every player from **Final standings**.
 
@@ -45,9 +45,9 @@ A **set** has three or four cards of one rank in different suits. A **run** has 
 <summary>Finishing order, timers and reconnecting</summary>
 
 - **Placements** — Empty hands place immediately. The last player places automatically. If the pile runs out or the host ends play after a finisher, remaining players rank by fewest cards. Ties share a place (1, 2, 2, 4).
-- **Timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips, resetting the draft and drawing one for that player. **Grace off** resets the draft, draws one and passes at zero.
+- **Timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips. **Grace off** ends the turn at zero. Both a skip and a timeout draw one card under the usual draw rule.
 - **Rejoin** — Refresh in the same browser profile at the same address. After **Leave room**, rejoin with the original code. Clearing site data loses your seat.
-- **Offline** — With others online, a disconnected player’s turn resets, draws one and passes after 60 seconds. Hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
+- **Offline** — With others online, a disconnected player’s turn ends with the same draw rule after 60 seconds. Hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
 
 </details>
 
@@ -63,7 +63,7 @@ The [rules engine](packages/game-engine/src/index.ts) runs independently of the 
 
 - **Start** — The engine saves the board as it stood at the beginning of the turn.
 - **Rearrange** — Everyone sees the working board as stacks move. A pair can sit on its own while you find its third card. **Undo** steps back one edit. **Reset turn** restores the starting board.
-- **Finish** — A play or draw passes the turn only if every resulting stack is valid. That layout becomes the next turn’s starting board. A rejected move leaves the draft intact.
+- **Finish** — A play requires a valid board. Every draw commits a valid layout or restores the turn-start layout before passing.
 
 ### One room, a different view for each player
 
@@ -71,7 +71,7 @@ The server saves each accepted change, including draft edits, to PostgreSQL befo
 
 A token in your browser lets you reclaim your seat after a refresh. After a restart, the server reloads saved rooms and checks their deadlines.
 
-The server keeps time for everyone. At zero, it rolls back the draft and draws a card unless grace is enabled. With grace, the host can trigger that same reset and draw in overtime.
+The server keeps time for everyone. At zero, it draws a card unless grace is enabled. With grace, the host can trigger that same draw in overtime.
 
 ### How Miss Review finds plays
 
