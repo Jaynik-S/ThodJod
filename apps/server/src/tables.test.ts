@@ -191,13 +191,15 @@ describe('authoritative room commands', () => {
     await tables.disconnect(viewer.peer)
     await resume(viewer)
     const wire = JSON.stringify(viewer.room)
-    expect(wire).not.toMatch(/"hands"|"pile"|"digest"|"undo"|"turnStart"|"recent"/)
+    expect(wire).not.toMatch(/"hands"|"pile"|"digest"|"undo"|"turnStart"|"recent"|"drawnCards?"/)
     expect(wire).not.toContain(saved().players[0].digest)
     expect(viewer.room.game!.hand).toHaveLength(16)
     expect(viewer.room.players.find((p) => p.id === who.room.me)!.count).toBe(17)
     expect(viewer.room.history.at(-1)!.text).toMatch(/^(Alex|Maya) drew a card$/)
     expect(viewer.room.history.at(-1)!.cards).toBeUndefined()
     expect(viewer.room.history.at(-1)!.groups).toBeUndefined()
+    expect(viewer.room.history.at(-1)!.drawnCard).toBeUndefined()
+    expect(who.room.history.at(-1)!.drawnCard).toBe(who.room.game!.hand.at(-1))
     expect(
       commandSchema.safeParse({ ...cmd(viewer, { type: 'draw' }), actor: who.room.me }).success,
     ).toBe(false)
@@ -636,12 +638,62 @@ describe('authoritative room commands', () => {
     expect(playEntry.cards).toEqual([3])
     expect(playEntry.groups).toEqual([[0, 1, 2, 3]])
 
-    // Third player draws -> kept private (no cards or groups)
+    // Third player draws -> kept private (no cards or groups on public log, drawnCard only for third)
+    const expectedDrawn = r.game!.pile[0]
     act(third, { type: 'draw' })
     const drawEntry = r.history.at(-1)!
     expect(drawEntry.text).toMatch(/drew a card$/)
     expect(drawEntry.cards).toBeUndefined()
     expect(drawEntry.groups).toBeUndefined()
+    expect(drawEntry.drawnCard).toBeUndefined()
+
+    // Only the drawer sees drawnCard in their RoomView; opponents, spectators, and unseated viewers never do.
+    expect(view(r, third, 2).history.at(-1)!.drawnCard).toBe(expectedDrawn)
+    expect('drawnCard' in view(r, first, 2).history.at(-1)!).toBe(false) // finished spectator
+    expect('drawnCard' in view(r, second, 2).history.at(-1)!).toBe(false) // active opponent
+    expect('drawnCard' in view(r, 'unknown-viewer', 2).history.at(-1)!).toBe(false)
+
+    // Even after game over, opponents' drawn cards remain hidden.
+    act(ids[0], { type: 'end' })
+    const thirdDraw = (viewerId: string) =>
+      view(r, viewerId, 3).history.find((e) => e.kind === 'draw' && e.playerId === third)!
+    expect(thirdDraw(third).drawnCard).toBe(expectedDrawn)
+    expect('drawnCard' in thirdDraw(first)).toBe(false)
+    expect('drawnCard' in thirdDraw(second)).toBe(false)
+  })
+  it('persists per-player drawn cards across restore and evicts them when history rolls over', async () => {
+    const { host, other, start, send, active, open, resume, saved } = await setup()
+    await start()
+    const first = active(),
+      second = first === host ? other : host
+    const firstCard = saved().game!.pile[0]
+    await send(first, { type: 'draw' })
+    const secondCard = saved().game!.pile[0]
+    await send(second, { type: 'draw' })
+
+    const restored = open()
+    await restored.restore()
+    await resume(host, restored)
+    await resume(other, restored)
+
+    const drawsOf = (viewer: Client) => viewer.room.history.filter((e) => e.kind === 'draw')
+    expect(drawsOf(first).map((e) => e.drawnCard)).toEqual([firstCard, undefined])
+    expect(drawsOf(second).map((e) => e.drawnCard)).toEqual([undefined, secondCard])
+    expect('drawnCard' in drawsOf(first)[1]!).toBe(false)
+    expect('drawnCard' in drawsOf(second)[0]!).toBe(false)
+
+    // Evict the oldest draw entries past the 120-entry cap and confirm drawnCards cleans up.
+    const r = saved()
+    for (let i = 0; i < 120; i++) {
+      execute(
+        r,
+        host.room.me,
+        { id: randomUUID(), version: r.version, action: { type: 'timer', timer: r.timer } },
+        10_000 + i,
+      )
+    }
+    expect(r.history).toHaveLength(120)
+    expect(r.drawnCards).toBeUndefined()
   })
 })
 

@@ -148,6 +148,7 @@ export type RoomView = {
     text: string
     cards?: number[]
     groups?: number[][]
+    drawnCard?: number
     replayTurn?: number
     playerId?: string
     turn?: number

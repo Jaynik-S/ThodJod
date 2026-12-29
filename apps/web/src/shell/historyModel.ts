@@ -34,6 +34,7 @@ export type ResolvedHistoryItem = {
   actionText: string
   subNote: string | null
   located: LocateResult | null
+  drawnCard: number | null
 }
 
 function isValidCardId(id: number): boolean {
@@ -292,12 +293,25 @@ function buildPlayActionText(
     : `Played ${count} cards to a set`
 }
 
+function resolveDrawnCard(
+  entry: HistoryEntry,
+  kind: ResolvedHistoryKind,
+  isMe: boolean,
+): number | null {
+  if (!isMe) return null
+  if (kind !== 'draw' && kind !== 'auto' && kind !== 'skip') return null
+  return typeof entry.drawnCard === 'number' && isValidCardId(entry.drawnCard)
+    ? entry.drawnCard
+    : null
+}
+
 function buildActionCopy(
   entry: HistoryEntry,
   kind: ResolvedHistoryKind,
   located: LocateResult | null,
   actorName: string | null,
   place: number | undefined,
+  drawnCard: number | null,
 ): { actionText: string; subNote: string | null } {
   const boardRestored = /starting board restored$/i.test(entry.text)
   const emptyPile = /^The draw pile is empty/i.test(entry.text)
@@ -320,7 +334,7 @@ function buildActionCopy(
       actionText: boardRestored
         ? 'Drew 1 card from pile · starting board restored'
         : 'Drew 1 card from pile',
-      subNote: 'Private draw',
+      subNote: drawnCard !== null ? 'Only visible to you' : 'Private draw',
     }
   }
 
@@ -337,7 +351,8 @@ function buildActionCopy(
       actionText: boardRestored
         ? 'Timed out · skipped turn · starting board restored'
         : 'Timed out · skipped turn',
-      subNote: 'Auto-drew 1 card (private)',
+      subNote:
+        drawnCard !== null ? 'Auto-drew · only visible to you' : 'Auto-drew 1 card (private)',
     }
   }
 
@@ -352,7 +367,8 @@ function buildActionCopy(
     }
     return {
       actionText: boardRestored ? 'Timed out · starting board restored' : 'Timed out',
-      subNote: 'Auto-drew 1 card (private)',
+      subNote:
+        drawnCard !== null ? 'Auto-drew · only visible to you' : 'Auto-drew 1 card (private)',
     }
   }
 
@@ -394,7 +410,9 @@ export function resolveHistoryItems(
     const kind = resolveEntryKind(entry)
     const located = locateHistoryEntry(entry, board)
     const { player, actorName } = resolveActor(entry, players)
+    const isMe = Boolean(player && player.id === me)
     const place = resolvePlace(entry)
+    const drawnCard = resolveDrawnCard(entry, kind, isMe)
     const turn =
       typeof entry.turn === 'number' && Number.isInteger(entry.turn) && entry.turn > 0
         ? entry.turn
@@ -403,7 +421,14 @@ export function resolveHistoryItems(
             entry.replayTurn > 0
           ? entry.replayTurn
           : undefined
-    const { actionText, subNote } = buildActionCopy(entry, kind, located, actorName, place)
+    const { actionText, subNote } = buildActionCopy(
+      entry,
+      kind,
+      located,
+      actorName,
+      place,
+      drawnCard,
+    )
 
     return {
       key: `${entry.at}-${reversed.length - idx}`,
@@ -412,11 +437,12 @@ export function resolveHistoryItems(
       turn,
       player,
       actorName,
-      isMe: Boolean(player && player.id === me),
+      isMe,
       place,
       actionText,
       subNote,
       located,
+      drawnCard,
     }
   })
 }

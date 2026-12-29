@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AlertCircle, Clock, EyeOff, LocateFixed, Play, Trophy, X } from 'lucide-react'
 import { suit, type RoomView } from '@thodjod/shared'
-import { cardShortLabel, suitInfo } from '../table/model'
+import { cardAriaLabel, cardShortLabel, suitInfo } from '../table/model'
 import { HistoryReplay, type LoadReplay } from './HistoryReplay'
 import { PlayerAvatar } from './PlayerAvatar'
 import { formatClockTime, formatRelativeTime, ordinal } from './utils'
@@ -146,8 +146,18 @@ export function HistoryDialog({
           ) : (
             <ol className={historyStyles.ledgerList}>
               {visibleItems.map((item) => {
-                const { entry, kind, turn, player, actorName, isMe, place, actionText, subNote } =
-                  item
+                const {
+                  entry,
+                  kind,
+                  turn,
+                  player,
+                  actorName,
+                  isMe,
+                  place,
+                  actionText,
+                  subNote,
+                  drawnCard,
+                } = item
                 const located = item.located
                 const replayTurn = entry.replayTurn
                 const replayButton = replay && replayTurn !== undefined && (
@@ -268,7 +278,7 @@ export function HistoryDialog({
                         </div>
                       )}
 
-                      {(located || subNote || replayButton) && (
+                      {(located || drawnCard !== null || subNote || replayButton) && (
                         <div className={historyStyles.footerRow}>
                           <div className={historyStyles.footerLeft}>
                             {located && (
@@ -290,6 +300,16 @@ export function HistoryDialog({
                                   </span>
                                 ))}
                               </button>
+                            )}
+                            {!located && drawnCard !== null && (
+                              <span
+                                className={`${historyStyles.cardChip} ${
+                                  suitInfo(suit(drawnCard)).isRed ? historyStyles.cardChipRed : ''
+                                }`}
+                                title={cardAriaLabel(drawnCard)}
+                              >
+                                {cardShortLabel(drawnCard)}
+                              </span>
                             )}
                             {located && located.status !== 'intact' && (
                               <span className={statusClass}>

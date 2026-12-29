@@ -59,6 +59,7 @@ export type Room = {
   replayDraft?: ReplayDraft
   replays?: Record<number, TurnReplay>
   draws?: Record<string, DrawSnapshot[]>
+  drawnCards?: Record<string, Record<number, number>>
   reviewFrom?: number
   recent: string[]
   touched: number
@@ -96,8 +97,15 @@ type HistoryEntry = RoomView['history'][number]
 function log(r: Room, at: number, entry: string | Omit<HistoryEntry, 'at'>) {
   r.history.push(typeof entry === 'string' ? { at, text: entry } : { at, ...entry })
   if (r.history.length > 120) {
-    const expired = r.history.shift()!.replayTurn
-    if (expired !== undefined && r.replays) delete r.replays[expired]
+    const expired = r.history.shift()!
+    if (expired.replayTurn !== undefined && r.replays) delete r.replays[expired.replayTurn]
+    if (expired.playerId && expired.turn !== undefined && r.drawnCards?.[expired.playerId]) {
+      delete r.drawnCards[expired.playerId]![expired.turn]
+      if (Object.keys(r.drawnCards[expired.playerId]!).length === 0) {
+        delete r.drawnCards[expired.playerId]
+      }
+      if (Object.keys(r.drawnCards).length === 0) delete r.drawnCards
+    }
   }
 }
 function unusedAvatar(room: Room) {
@@ -171,6 +179,13 @@ function updateGame(
     // Game transitions never mutate prior hands or boards. Copy on append
     // so a failed commit cannot change the previous room's draw history.
     r.draws = { ...r.draws, [id]: [...(r.draws?.[id] ?? []), draw] }
+    const drawnCard = previous.pile[0]
+    if (drawnCard !== undefined) {
+      r.drawnCards = {
+        ...r.drawnCards,
+        [id]: { ...r.drawnCards?.[id], [previous.turn]: drawnCard },
+      }
+    }
   }
   if (entry && typeof entry !== 'string' && previous?.active) {
     const playerId = previous.active
@@ -272,6 +287,7 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       delete r.replayDraft
       delete r.replays
       r.draws = {}
+      delete r.drawnCards
       r.reviewFrom = 1
       log(r, now, 'Returned to the lobby')
       break
@@ -431,6 +447,21 @@ export function view(r: Room, me: string, now: number): RoomView {
     }
     if (Object.keys(hands).length > 0) spectatorHands = hands
   }
+  const isSeated = r.players.some((p) => p.id === me)
+  const myDraws = isSeated ? r.drawnCards?.[me] : undefined
+  const history = myDraws
+    ? r.history.map((entry) => {
+        if (
+          entry.playerId === me &&
+          entry.turn !== undefined &&
+          (entry.kind === 'draw' || entry.kind === 'auto' || entry.kind === 'skip')
+        ) {
+          const drawnCard = myDraws[entry.turn]
+          if (drawnCard !== undefined) return { ...entry, drawnCard }
+        }
+        return entry
+      })
+    : r.history
   return {
     code: r.code,
     version: r.version,
@@ -442,7 +473,7 @@ export function view(r: Room, me: string, now: number): RoomView {
     locked: r.locked,
     handSize: r.handSize,
     timer: r.timer,
-    history: r.history,
+    history,
     players: r.players.map(({ id, name, color, avatar, offline }) => ({
       id,
       name,

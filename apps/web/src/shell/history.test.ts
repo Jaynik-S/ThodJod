@@ -354,6 +354,92 @@ describe('historyModel classification and filtering', () => {
     expect(items.filter((i) => matchesHistoryFilter(i, 'plays'))).toHaveLength(2)
     expect(items.filter((i) => matchesHistoryFilter(i, 'draws'))).toHaveLength(2)
   })
+
+  it('resolves drawnCard only for the viewer’s own draw entries and ignores invalid or opponent values', () => {
+    const qH = cardId(12, 1, 0)
+    const fiveC = cardId(5, 2, 1)
+    const aceD = cardId(1, 3, 2)
+
+    const room = makeRoom([
+      {
+        at: 10_000,
+        text: 'Alex Morgan drew a card',
+        turn: 1,
+        kind: 'draw',
+        playerId: 'p1',
+        drawnCard: qH,
+      },
+      {
+        at: 20_000,
+        text: 'Alex Morgan drew automatically',
+        turn: 2,
+        kind: 'auto',
+        playerId: 'p1',
+        drawnCard: fiveC,
+      },
+      {
+        at: 30_000,
+        text: 'Alex Morgan was skipped and drew a card',
+        turn: 3,
+        kind: 'skip',
+        playerId: 'p1',
+        drawnCard: aceD,
+      },
+      {
+        at: 40_000,
+        text: 'Maya Chen drew a card',
+        turn: 4,
+        kind: 'draw',
+        playerId: 'p2',
+        drawnCard: cardId(9, 0, 0), // defense in depth: even if present, ignored for non-me
+      },
+      {
+        at: 50_000,
+        text: 'Alex Morgan drew a card',
+        turn: 5,
+        kind: 'draw',
+        playerId: 'p1',
+        drawnCard: 999, // invalid id ignored
+      },
+    ])
+
+    const items = resolveHistoryItems(room.history, room.game!.board, room.players, room.me)
+
+    expect(items[0]).toMatchObject({
+      turn: 5,
+      drawnCard: null,
+      located: null,
+      subNote: 'Private draw',
+    })
+    expect(items[1]).toMatchObject({
+      turn: 4,
+      isMe: false,
+      drawnCard: null,
+      located: null,
+      subNote: 'Private draw',
+    })
+    expect(items[2]).toMatchObject({
+      turn: 3,
+      isMe: true,
+      drawnCard: aceD,
+      located: null,
+      subNote: 'Auto-drew · only visible to you',
+    })
+    expect(items[3]).toMatchObject({
+      turn: 2,
+      isMe: true,
+      drawnCard: fiveC,
+      located: null,
+      subNote: 'Auto-drew · only visible to you',
+    })
+    expect(items[4]).toMatchObject({
+      turn: 1,
+      isMe: true,
+      drawnCard: qH,
+      located: null,
+      subNote: 'Only visible to you',
+    })
+  })
 })
 
 describe('HistoryDialog rendering', () => {
@@ -448,5 +534,55 @@ describe('HistoryDialog rendering', () => {
 
     // Private hand card K♦ must never appear in history output
     expect(html).not.toContain('K♦')
+  })
+
+  it('renders an inline non-button card chip for your own drawn card while keeping opponents’ draws hidden', () => {
+    const drawnHeart = cardId(7, 1, 0) // 7♥ (red)
+    const drawnClub = cardId(10, 2, 1) // 10♣ (black)
+
+    const room = makeRoom([
+      {
+        at: 10_000,
+        text: 'Alex Morgan drew a card',
+        turn: 1,
+        kind: 'draw',
+        playerId: 'p1',
+        drawnCard: drawnHeart,
+      },
+      {
+        at: 20_000,
+        text: 'Maya Chen drew a card',
+        turn: 2,
+        kind: 'draw',
+        playerId: 'p2',
+      },
+      {
+        at: 30_000,
+        text: 'Alex Morgan drew automatically',
+        turn: 3,
+        kind: 'auto',
+        playerId: 'p1',
+        drawnCard: drawnClub,
+      },
+    ])
+
+    const html = renderToStaticMarkup(
+      createElement(HistoryDialog, {
+        room,
+        onClose: () => {},
+        onLocate: () => {},
+      }),
+    )
+
+    expect(html).toContain('7♥')
+    expect(html).toContain('10♣')
+    expect(html).toContain('Only visible to you')
+    expect(html).toContain('Auto-drew · only visible to you')
+    expect(html).toContain('Private draw')
+    expect(html).not.toContain('Locate')
+
+    // Drawn card chips must NOT be rendered inside clickable buttons
+    const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
+    expect(buttons.some((b) => b.includes('7♥') || b.includes('10♣'))).toBe(false)
   })
 })

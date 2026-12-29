@@ -19,6 +19,7 @@ it('limits rematches to the host after game over and starts a clean game with re
   send({ type: 'draw' }, 7, r.game!.active!)
   expect(r.game!.active).toBeNull()
   expect(Object.keys(r.draws!)).toHaveLength(1)
+  expect(Object.keys(r.drawnCards!)).toHaveLength(1)
   expect(() => send(rematch, 8, seats[1].id)).toThrow(/host/)
   seats[2].offline = 9
   send({ type: 'leave' }, 10, seats[3].id)
@@ -33,6 +34,7 @@ it('limits rematches to the host after game over and starts a clean game with re
     reviewFrom: 1,
   })
   expect(r.draws).toEqual({})
+  expect(r.drawnCards).toBeUndefined()
   expect(r.replays).toBeUndefined()
   expect(r.gameStartedAt).toBeUndefined()
   expect(r.gameEndedAt).toBeUndefined()
