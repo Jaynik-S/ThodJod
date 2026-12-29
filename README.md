@@ -10,83 +10,122 @@
 
 **[Play ThodJod on Google Cloud](https://thodjod.duckdns.org/)**
 
-[How to play](#how-to-play) · [How it works](#how-it-works) · [Deployment](DEPLOYMENT.md)
+[How to play](#how-to-play) · [How it works](#how-it-works) · [Local setup](#local-setup) · [Deployment](DEPLOYMENT.md)
 
 </div>
 
-![Four players at a ThodJod table with the 7♦ selected and a 4♦–6♦ run on the board](docs/assets/table.png)
+https://github.com/user-attachments/assets/894ce5a7-b5fb-4e76-883e-8ff75a249721
 
-**ThodJod means breaking and joining.** In this browser game, the whole table is yours to rearrange on your turn. Play the selected 7♦ on the 4♦–6♦ run above, or split a longer run to free a card you need. The first player to empty their hand wins.
+**ThodJod means breaking and joining.** On your turn, every stack on the shared table is yours to split and rearrange. In the clip above, Alex splits `7♥–9♥` off `3♥–9♥`, slides the exposed `6♥` onto `6♣ 6♦ 6♠`, and plays `2♥` above `3♥` to empty their hand and finish 1st—then opens **Miss Review** to replay an earlier turn where splitting two runs unlocked a legal play.
+
+## What makes ThodJod different
+
+| Capability | What it does |
+| --- | --- |
+| **Live shared draft** | Split any run or rearrange stacks while everyone watches the table update in real time. **Undo** (up to 40 edits) and **Reset turn** let you explore boldly without losing the board. |
+| **Miss Review** | Unlocks the moment your hand empties (and for everyone from **Final standings**). An on-demand HiGHS solver finds legal plays you drew past and animates the stacks rearranging before the card lands. |
+| **Turn History & Replay** | Filter the turn ledger by category, **Locate** the exact physical card played across all three decks, **Replay** past turns on the board, and see your own drawn cards privately. |
+| **Spectator hands & personal polish** | Once finished, browse remaining players’ hands via tabs, pick from 7 personal table themes (`Sandalwood` through `Fig`), toggle synthesized Web Audio card cues, and track cumulative player stopwatches. |
 
 ## How to play
 
-Choose **Create room** and share the five-character code or use **Copy link**. A link like `?room=ABCDE` opens **Join room** with the code filled in. It contains only the room code. A matching saved seat reconnects automatically, and opening another invite keeps your previous seat available by its code or link. To play both seats on one device, use a private window or a second browser profile.
+### 1. Create or join a room
+
+Choose **Create room** and share the five-character code or use **Copy link**. A link like `?room=ABCDE` opens **Join room** with the code filled in. A matching saved seat reconnects automatically, and opening another invite keeps your previous seat available by its code or link. To play two seats on one device, use a private window or a second browser profile.
 
 ![Two players in the lobby with the room code, critter picker, seat colors and Start game button](docs/assets/lobby.png)
 
-Pick a critter and color. The host can set **Cards per player** in the lobby (3–30, default 16). At least one of the 156 cards must remain in the draw pile. If more players join, the host may need to lower the setting before starting. Once two players are seated, the host can lock the room and press **Start game**. A random player goes first.
+Pick a critter and seat color. The host can set **Cards per player** in the lobby (`3–30`, default `16`), leaving at least one of the 156 cards in the draw pile. Once two players are seated, the host can lock the room and press **Start game**. A random player goes first.
 
-A **same-rank set** has three or four cards in different suits. A **same-suit run** has at least three consecutive cards. Aces can go low or high, but K–A–2 cannot wrap around.
+### 2. Build, split, and finish
+
+A **same-rank set** has three or four cards in different suits. A **same-suit run** has at least three consecutive cards. Aces can go low or high, but `K–A–2` cannot wrap around.
 
 | On your turn | What to do |
 | --- | --- |
-| Open a stack | Select three cards in any order and choose **Play**. |
-| Rearrange the table | Drag a card and everything below it, or click the card and then its destination. Aim at the top edge to prepend or the bottom card to append. |
-| Change your mind | **Undo** steps back through 40 edits. **Reset turn** restores the starting board. |
-| Finish your turn | Add one hand card to a stack, play a new trio or **Draw 1**. Plays require a valid board. Drawing keeps valid edits or restores the starting board if any set is invalid. |
+| **Open a stack** | Select three cards in any order and choose **Play**. |
+| **Rearrange the table** | Drag a card and everything below it, or click the card and then its destination. Aim at the top edge to prepend or the bottom card to append. Right-drag to lasso and move multiple stacks together. |
+| **Change your mind** | **Undo** steps back through 40 edits. **Reset turn** restores the turn-start board. |
+| **Finish your turn** | Play one hand card onto a stack, lay a new trio, or **Draw 1**. Plays require a valid board; drawing keeps valid edits or restores the starting board if any stack is invalid. |
 
-**Try a split.** From a 3♥–9♥ run, move 7♥–9♥ to open space. Slide the exposed 6♥ onto a set of three sixes. That leaves two valid runs. Play 2♥ from your hand above 3♥ to finish.
+**Hand sorting & History.** **Suit** sorts `♦ → ♥ → ♣ → ♠`, and **Rank** breaks ties in that order—future draws follow the active sort, or drag sideways for manual order. **History** keeps opponents’ drawn cards private while showing yours alongside **Locate** and **Replay** controls.
 
-**Suit** sorts ♦ → ♥ → ♣ → ♠. **Rank** breaks ties in that order. Both sort future draws too. Drag sideways for manual order. **History** finds the exact card played, even among identical copies. It keeps drawn cards private.
-
-**Miss Review** opens as soon as you empty your hand. Choose a finisher and step through turns where they drew despite having a legal play. Cycle through the options and press **Play** to see the stacks move before the card lands. Identical copies light up together and count as one choice. **Spectate live** takes you back to the table. Once the game ends, everyone can review every player from **Final standings**.
+**Miss Review & Spectating.** Emptying your hand places you immediately, reveals remaining players’ hands in spectator tabs, and unlocks **Miss Review** in the header. Step through or press **Play** on any missed turn to watch the solver rearrange the board; identical copies light up together and count as one choice. **Spectate live** returns to the table.
 
 <details>
-<summary>Finishing order, timers and reconnecting</summary>
+<summary>Finishing order, timers, extensions and reconnecting</summary>
 
-- **Placements** — Empty hands place immediately. The last player places automatically. If the pile runs out or the host ends play after a finisher, remaining players rank by fewest cards. Ties share a place (1, 2, 2, 4).
-- **Time used** — The stopwatch under each name adds up that player’s turns, including extensions and overtime, even when the countdown is off. It survives refreshes, appears in Final standings and resets for a rematch. Collapsed seats show only the active player’s time.
-- **Turn timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips. **Grace off** ends the turn at zero. Both a skip and a timeout draw one card under the usual draw rule.
+- **Placements** — Empty hands place immediately. The last player places automatically. If the pile runs out or the host ends play after a finisher, remaining players rank by fewest cards. Ties share a place (`1, 2, 2, 4`).
+- **Time used** — The stopwatch under each name totals that player’s turns, including extensions and overtime, even when the countdown is off. It survives refreshes, appears in **Final standings**, and resets for a rematch.
+- **Turn timer & extensions** — Off by default. Set `5–3,600` seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips; **Grace off** ends the turn at zero. Players get up to 3 time extensions per game on timed turns. Both a skip and a timeout draw one card under the usual draw rule.
 - **Rejoin** — Refresh in the same browser profile at the same address. After **Leave room**, rejoin with the original code. Clearing site data loses your seat.
-- **Offline** — With others online, a disconnected player’s turn ends with the same draw rule after 60 seconds. Hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
+- **Offline** — With others online, a disconnected player’s turn ends with the same draw rule after 60 seconds, and hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
 
 </details>
 
 ## How it works
 
+```mermaid
+flowchart LR
+  Client["React Client (Socket.IO)"] -->|"Command (id + room version)"| Queue["Per-Room Queue (tables.ts)"]
+  Queue --> Engine["Rules Engine (3 decks, physical IDs)"]
+  Engine --> DB[("PostgreSQL")]
+  DB -->|"Per-seat RoomView"| Client
+  DB -.->|"Saved draws (on demand)"| Solver["HiGHS Miss Review Worker"]
+  Solver -.->|"Validated replay"| Client
+```
+
 ### One server decides each turn
 
-The React client sends moves over Socket.IO. Each move carries a unique ID and the room version the player saw. The [server](apps/server/src/tables.ts) processes one move at a time per room. It rejects duplicate commands, stale versions and plays from the wrong seat.
+The React client sends moves over Socket.IO, each carrying a unique command ID and the room version the player saw. The [server](apps/server/src/tables.ts) serializes one move at a time per room and rejects duplicate commands, stale versions, and plays from the wrong seat.
 
 ### A shared draft makes splitting possible
 
-The [rules engine](packages/game-engine/src/index.ts) runs independently of the UI, network and database. It tracks every physical card across all three decks, so even identical cards stay distinct.
+The [rules engine](packages/game-engine/src/index.ts) runs independently of the UI, network, and database. It tracks every physical card across all three decks so identical faces stay distinct.
 
-- **Start** — The engine saves the board as it stood at the beginning of the turn.
-- **Rearrange** — Everyone sees the working board as stacks move. A pair can sit on its own while you find its third card. **Undo** steps back one edit. **Reset turn** restores the starting board.
-- **Finish** — A play requires a valid board. Every draw commits a valid layout or restores the turn-start layout before passing.
+- **Start** — Saves the board snapshot at the beginning of the turn.
+- **Rearrange** — Broadcasts working board edits live so temporary pairs can sit on the felt while you free their third card. **Undo** steps back one edit; **Reset turn** restores the snapshot.
+- **Finish** — Every play requires a valid board. Every draw commits a valid layout or restores the turn-start layout before passing.
 
 ### One room, a different view for each player
 
-The server saves each accepted change, including draft edits, to PostgreSQL before broadcasting it. It builds a [separate view for each seat](apps/server/src/room.ts). You see the board, public history and everyone’s card counts. Only your own hand comes through.
-
-A token in your browser lets you reclaim your seat after a refresh. After a restart, the server reloads saved rooms and checks their deadlines.
-
-The server keeps time for everyone. At zero, it draws a card unless grace is enabled. With grace, the host can trigger that same draw in overtime.
+The server writes every accepted change—including draft edits—to PostgreSQL before broadcasting a [separate view for each seat](apps/server/src/room.ts). Everyone sees the board, public history, and card counts, while only your own hand and drawn cards come through. A browser token reclaims your seat after refresh, and server restarts reload saved rooms and active deadlines.
 
 ### How Miss Review finds plays
 
-Each actual draw saves the turn-start board and pre-draw hand privately with the room. The server checks both seats before sending a review. A worker [analyzes the saved turns](packages/game-engine/src/review.ts) on demand, outside the live turn queue.
+Each actual draw privately stores the turn-start board and pre-draw hand with the room. A dedicated worker [analyzes saved turns](packages/game-engine/src/review.ts) on demand outside the live turn queue.
 
-The solver checks each distinct hand trio and single card. For singles, it first tries small rearrangements, then uses HiGHS to cover the exact counts of all 52 faces while keeping as many original stacks as possible. Sets use distinct suits. Runs of three to five cards suffice because every longer run can split into a trio and a shorter valid run. The solver restores physical card IDs and validates the resulting board before replay.
+The solver checks every distinct hand trio and single card. For singles, it tries small rearrangements first, then uses HiGHS to cover exact counts across all 52 faces while preserving as many original stacks as possible (runs of 3–5 cards suffice because any longer run splits into a trio and a shorter run). The solver maps results back to physical card IDs and validates the final board before replay.
 
 ### Live deployment
 
+A Google Compute Engine VM runs a single Node.js container. Caddy terminates HTTPS and proxies web and WebSocket traffic to Fastify, while Neon hosts PostgreSQL. Keeping one app instance gives each room a single queue and clock. See the [deployment guide](DEPLOYMENT.md) for configuration and backups.
 
-A Google Compute Engine VM runs one Node.js container. Caddy handles HTTPS and forwards web requests and WebSocket connections to Fastify. Neon hosts PostgreSQL. Keeping one app instance gives each room a single queue and clock. See the [deployment guide](DEPLOYMENT.md) for configuration and backups.
+## Local setup
+
+<details>
+<summary>Prerequisites, commands and tests</summary>
+
+**Prerequisites:** Node.js `>= 24` and a local PostgreSQL database.
+
+```bash
+cp .env.example .env   # set DATABASE_URL to your local PostgreSQL instance
+npm install
+npm run migrate
+npm run dev            # starts Fastify server + Vite web app
+```
+
+Other scripts:
+
+- `npm test` — Run unit and rules-engine tests (Vitest)
+- `npm run check` — Type-check all workspaces (`tsc --noEmit`)
+- `npm run build` — Type-check, build the Vite web bundle, and bundle the server
+- `npm run e2e` — Run Playwright end-to-end tests against a local test database
+
+</details>
 
 ## License and credits
 
 ThodJod is released under the [MIT License](LICENSE).
 
-ThodJod pairs its [Fault Line mark](apps/web/public/fault-line.svg) and [critter avatars](apps/web/src/shell/PlayerAvatar.tsx) with [Lucide icons](https://lucide.dev/).
+ThodJod pairs its [Fault Line mark](apps/web/public/fault-line.svg) and [critter avatars](apps/web/src/shell/PlayerAvatar.tsx) with [Lucide icons](https://lucide.dev/) and the [HiGHS](https://highs.dev/) optimization solver.
