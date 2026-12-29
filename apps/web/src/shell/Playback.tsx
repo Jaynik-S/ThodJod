@@ -13,10 +13,12 @@ import {
   groupHeight,
 } from '../table/model'
 import table from '../table/Table.module.css'
-import { moveCard, planSteps } from './cardSteps'
+import { replayMotion, TRAVEL } from './replayMotion'
+import { overlaps, planSteps } from './cardSteps'
 import styles from './MissReview.module.css'
 
-const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const LEAD = 380
+const INTERVAL = LEAD + TRAVEL + 240
 
 export function Playback({
   replay,
@@ -31,96 +33,157 @@ export function Playback({
   switcher?: React.ReactNode
   autoPlay?: boolean
 }) {
-  const steps = useMemo(() => planSteps(replay), [replay])
-  const [frame, setFrame] = useState({ board: replay.start, phase: 0 })
-  const { board, phase } = frame
-  const [playing, setPlaying] = useState(autoPlay)
-  const done = phase === steps.length
-  const current = steps[phase - 1]
+  const { start, steps } = useMemo(() => planSteps(replay), [replay])
+  const [phase, setPhase] = useState(0)
+  const current = phase > 0 ? steps[phase - 1] : undefined
   const next = steps[phase]
+  const board = current?.board ?? start
+  const previous = steps[phase - 2]?.board ?? start
+  const preview = !current && next?.board.find((g) => g.cards.includes(next.cards[0]))
+  const total = steps.length * INTERVAL
+  const [playing, setPlaying] = useState(autoPlay && !!total)
+  const [done, setDone] = useState(!total)
+  const [speed, setSpeed] = useState(1)
   const root = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const handRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
-  const before = useRef<DOMRect | null | undefined>(undefined)
+  const range = useRef<HTMLInputElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const clock = useRef({ time: 0, until: total })
+  const active = useRef<ReturnType<typeof replayMotion> | null>(null)
   const incoming = useMemo(() => steps.filter((step) => step.played), [steps])
-  const cards = incoming.map((step) => step.card)
+  const cards = incoming.flatMap((step) => step.cards)
   const played = new Set(cards.filter((id) => board.some((g) => g.cards.includes(id))))
-  const held = hand?.filter((id) => !played.has(id)) ?? []
-  const height = computeBoardLogicalHeight(board)
   const destination = incoming[0]?.target.cards ?? []
   const involvedCards = useMemo(
-    () => new Set(replay.changes.flatMap((change) => change.added.flatMap(([, g]) => g.cards))),
+    () => new Set(replay.changes.flatMap((c) => c.added.flatMap(([, g]) => g.cards))),
     [replay],
   )
+  const focus = useMemo(() => {
+    const groups = [
+      ...start.filter((g) => g.cards.some((id) => involvedCards.has(id))),
+      ...steps.map((s) => s.board.find((g) => g.cards.includes(s.cards[0]))!),
+    ]
+    if (!groups.length) groups.push({ x: 0, y: 0, cards: [] })
+    return {
+      left: Math.min(...groups.map((g) => g.x)),
+      right: Math.max(...groups.map((g) => g.x + CARD_WIDTH)),
+      top: Math.min(...groups.map((g) => g.y)),
+      bottom: Math.max(...groups.map((g) => g.y + groupHeight(g.cards.length))),
+      height: computeBoardLogicalHeight([...start, ...groups]),
+    }
+  }, [start, steps, involvedCards])
+  const scale = Math.max(
+    0.48,
+    Math.min(
+      1.25,
+      (size.width - 48) / (focus.right - focus.left),
+      (size.height - 48) / (focus.bottom - focus.top),
+    ),
+  )
+  const height = focus.height
+  const verticalPad = Math.max(14, (size.height - (focus.bottom - focus.top) * scale) / 2)
   useLayoutEffect(() => {
     const el = viewport.current!
-    const resize = () => setScale(Math.max(0.72, Math.min(1, (el.clientWidth - 32) / BOARD_WIDTH)))
-    resize()
+    const resize = () => setSize({ width: el.clientWidth, height: el.clientHeight })
     const observer = new ResizeObserver(resize)
     observer.observe(el)
+    resize()
     return () => observer.disconnect()
   }, [])
 
-  function advance() {
-    if (!next) return
-    const source = root.current!.querySelector<HTMLElement>(
-      '[data-review-card="' + next.card + '"]',
-    )
-    before.current = source?.getBoundingClientRect() ?? null
-    setFrame({ board: moveCard(board, next), phase: phase + 1 })
-    if (phase + 1 === steps.length) setPlaying(false)
+  function seek(time: number) {
+    clock.current.time = time
+    range.current!.value = String(Math.round(time))
+    const index = Math.floor((time + INTERVAL - LEAD) / INTERVAL)
+    setPhase(index)
+    setDone(time === total)
+    if (index === phase) active.current?.seek(time - (index - 1) * INTERVAL - LEAD)
   }
 
   useEffect(() => {
-    if (!playing || done) return
-    const timer = setTimeout(advance, phase ? 1450 : 950)
-    return () => clearTimeout(timer)
-  }, [frame, playing, steps])
+    if (!playing) return
+    let last = performance.now(),
+      frame: number
+    const tick = (now: number) => {
+      const { time, until } = clock.current
+      const t = Math.min(until, time + Math.max(0, Math.min(now - last, 100)) * speed)
+      last = now
+      seek(t)
+      if (t === until) setPlaying(false)
+      else frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing, speed, phase])
 
   useLayoutEffect(() => {
     const view = viewport.current!
-    const active = current ?? next
-    if (!active) return
-    const group = board.find((g) => g.cards.includes(active.card)) ?? active.target
-    const involved = board.filter((g) => g.cards.some((id) => involvedCards.has(id)))
-    involved.push(group)
-    const y = group.y + group.cards.indexOf(active.card) * CARD_STEP
-    function center(start: number, end: number, size: number, anchor: number) {
-      const middle = (end - start) * scale + 32 <= size ? (start + end) / 2 : anchor
-      return middle * scale - size / 2 + 16
+    const action = current ?? next
+    if (!action || !size.width) return
+    const group = board.find((g) => g.cards.includes(action.cards[0])) ?? action.target
+    function center(start: number, end: number, size: number, anchor: number, padding: number) {
+      const midpoint = (end - start) * scale + 32 <= size ? (start + end) / 2 : anchor
+      return midpoint * scale - size / 2 + padding
     }
     view.scrollLeft = center(
-      Math.min(...involved.map((g) => g.x)),
-      Math.max(...involved.map((g) => g.x + CARD_WIDTH)),
+      focus.left,
+      focus.right,
       view.clientWidth,
       group.x + CARD_WIDTH / 2,
+      16,
     )
     view.scrollTop = center(
-      Math.min(...involved.map((g) => g.y)),
-      Math.max(...involved.map((g) => g.y + groupHeight(g.cards.length))),
+      focus.top,
+      focus.bottom,
       view.clientHeight,
-      y + CARD_STEP / 2,
+      group.y + groupHeight(group.cards.length) / 2,
+      verticalPad,
     )
-    if (next?.played)
+    const fromHand = current?.played ? current : next?.played ? next : null
+    if (fromHand)
       handRef.current
-        ?.querySelector('[data-review-card="' + next.card + '"]')
+        ?.querySelector('[data-origin="' + fromHand.cards[0] + '"]')
         ?.scrollIntoView({ inline: 'center', block: 'nearest' })
     if (!current) return
-    const source = before.current
-    before.current = undefined
-    if (source === undefined || !motion()) return
-    const el = view.querySelector<HTMLElement>('[data-review-card="' + current.card + '"]')!
-    return animateCard(root.current!, el, source)
-  }, [frame, scale])
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const refresh = () => {
+      active.current?.dispose()
+      active.current = null
+      const time = clock.current.time - (phase - 1) * INTERVAL - LEAD
+      if (preference.matches) return
+      active.current = replayMotion(root.current!, view, handRef.current, previous, current, scale)
+      active.current.seek(time)
+    }
+    refresh()
+    view.addEventListener('scroll', refresh)
+    preference.addEventListener('change', refresh)
+    return () => {
+      view.removeEventListener('scroll', refresh)
+      preference.removeEventListener('change', refresh)
+      active.current?.dispose()
+      active.current = null
+    }
+  }, [phase, size, scale, steps])
 
-  function restart(play: boolean) {
-    setFrame({ board: replay.start, phase: 0 })
-    setPlaying(play)
+  function toggle() {
+    if (done) seek(0)
+    clock.current.until = total
+    setPlaying(!playing)
   }
+  const shown = current?.cards ?? cards
+  const label =
+    shown.length > 4
+      ? cardShortLabel(shown[0]) + '–' + cardShortLabel(shown.at(-1)!)
+      : shown.map(cardShortLabel).join('  ')
   return (
     <div ref={root} className={styles.playback}>
-      <div className={styles.viewport} ref={viewport} data-testid="review-board">
+      <div
+        className={styles.viewport}
+        ref={viewport}
+        data-testid="review-board"
+        style={{ paddingBlock: verticalPad }}
+      >
         <div
           className={styles.surface}
           style={{ width: BOARD_WIDTH * scale, height: height * scale }}
@@ -133,17 +196,43 @@ export function Playback({
               transformOrigin: 'top left',
             }}
           >
-            {!board.length && <p className={styles.empty}>The table was empty</p>}
+            {!board.length && !preview && <p className={styles.empty}>The table was empty</p>}
+            {preview && !board.some((g) => overlaps(preview, g)) && (
+              <div
+                className={styles.landing}
+                aria-hidden="true"
+                style={{
+                  left: preview.x,
+                  top: preview.y,
+                  height: groupHeight(preview.cards.length),
+                }}
+              />
+            )}
             {board.map((g, i) => {
               const involved = g.cards.some((id) => involvedCards.has(id))
+              const lift = !current && next ? g.cards.indexOf(next.cards[0]) : -1
               return (
                 <div
                   key={i}
                   data-involved={involved || undefined}
+                  data-landing={
+                    g.cards.some((id) =>
+                      current
+                        ? current.cards.includes(id)
+                        : next?.played && destination.includes(id),
+                    ) || undefined
+                  }
                   data-destination={g.cards.some((id) => destination.includes(id)) || undefined}
                   className={styles.stack}
                   style={{ left: g.x, top: g.y, height: groupHeight(g.cards.length) }}
                 >
+                  {lift >= 0 && (
+                    <div
+                      className={styles.lift}
+                      aria-hidden="true"
+                      style={{ top: lift * CARD_STEP, height: groupHeight(next.cards.length) }}
+                    />
+                  )}
                   {g.cards.map((id, j) => {
                     const s = suitInfo(suit(id))
                     return (
@@ -152,7 +241,7 @@ export function Playback({
                         className={styles.card}
                         data-review-card={id}
                         data-played={played.has(id) || undefined}
-                        data-current={id === current?.card || undefined}
+                        data-current={current?.cards.includes(id) || undefined}
                         aria-label={cardShortLabel(id)}
                         style={{ top: j * CARD_STEP, color: s.isRed ? 'var(--red)' : 'var(--ink)' }}
                       >
@@ -174,35 +263,51 @@ export function Playback({
       </div>
       {hand && (
         <div className={styles.hand} ref={handRef} data-testid="review-hand">
-          {held.map((id) => (
+          {hand.map((id) => (
             <div
               className={styles.card}
               key={id}
-              data-review-card={id}
+              data-origin={id}
+              data-review-card={played.has(id) ? undefined : id}
+              aria-hidden={played.has(id) || undefined}
               aria-label={cardShortLabel(id)}
-              data-highlight={(!done && highlight.includes(id)) || undefined}
+              data-highlight={(!played.has(id) && !done && highlight.includes(id)) || undefined}
+              data-selected={highlight.includes(id) || undefined}
               style={{ color: suitInfo(suit(id)).isRed ? 'var(--red)' : 'var(--ink)' }}
             >
               <HandCardFaceArt cardId={id} />
             </div>
           ))}
-          {!held.length && <span>Hand empty</span>}
+          {hand.length === played.size && <span>Hand empty</span>}
         </div>
       )}
+      <input
+        className={styles.timeline}
+        ref={range}
+        type="range"
+        aria-label="Replay timeline"
+        min={0}
+        max={total}
+        step={1}
+        defaultValue={0}
+        disabled={!total}
+        onInput={(e) => {
+          setPlaying(false)
+          seek(e.currentTarget.valueAsNumber)
+        }}
+      />
       <div className={styles.controls}>
         {switcher}
 
         <div className={styles.caption} aria-live="polite">
-          <strong>
-            {current
-              ? cardShortLabel(current.card)
-              : cards.map(cardShortLabel).join('  ') || 'Rearrangement'}
-          </strong>
+          <strong>{label || 'Rearrangement'}</strong>
           <span>
             {current
               ? current.played
                 ? 'Played'
-                : 'Moved'
+                : current.cards.length > 1
+                  ? 'Moved together'
+                  : 'Moved'
               : cards.length === 3
                 ? 'New trio'
                 : 'Before turn'}
@@ -212,68 +317,40 @@ export function Playback({
           </span>
         </div>
         <div className={styles.actions}>
-          <button
-            className={styles.primary}
-            onClick={() => (done ? restart(true) : setPlaying(!playing))}
-          >
+          <button className={styles.primary} onClick={toggle} disabled={!total}>
             {playing ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}
             {done ? 'Replay' : playing ? 'Pause' : 'Play'}
           </button>
           <button
             disabled={done}
             onClick={() => {
-              setPlaying(false)
-              advance()
+              clock.current.until = (Math.floor(clock.current.time / INTERVAL) + 1) * INTERVAL
+              setPlaying(true)
             }}
           >
             <StepForward size={16} /> Step
           </button>
-          <button disabled={!phase && !playing} onClick={() => restart(false)}>
+          <button
+            onClick={() => {
+              setPlaying(false)
+              seek(0)
+            }}
+          >
             <RotateCcw size={15} /> Reset
           </button>
+          <select
+            aria-label="Replay speed"
+            value={speed}
+            onChange={(e) => setSpeed(Number(e.target.value))}
+          >
+            {[0.5, 1, 1.5, 2].map((n) => (
+              <option key={n} value={n}>
+                {n}×
+              </option>
+            ))}
+          </select>
         </div>
       </div>
     </div>
   )
-}
-
-// Animate only the moving card, even when other stacks reflow or the viewport
-// pans. Public plays enter from the edge without rendering anyone's hand.
-function animateCard(container: HTMLElement, el: HTMLElement, start: DOMRect | null) {
-  const end = el.getBoundingClientRect()
-  const dx = start ? start.left - end.left : 0
-  const dy = start ? start.top - end.top : 110
-  const ghost = el.cloneNode(true) as HTMLElement
-  ghost.removeAttribute('data-review-card')
-  ghost.setAttribute('aria-hidden', 'true')
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    left: end.left + 'px',
-    top: end.top + 'px',
-    margin: '0',
-    zIndex: '20',
-    transformOrigin: 'top left',
-    pointerEvents: 'none',
-  })
-  container.appendChild(ghost)
-  el.style.visibility = 'hidden'
-  const animation = ghost.animate(
-    [
-      {
-        transform: `translate(${dx}px,${dy}px) scale(${(start?.width ?? end.width) / CARD_WIDTH})`,
-        opacity: start ? 1 : 0,
-      },
-      { transform: `translate(0,0) scale(${end.width / CARD_WIDTH})`, opacity: 1 },
-    ],
-    { duration: 820, easing: 'cubic-bezier(.33,.05,.22,1)' },
-  )
-  const clear = () => {
-    ghost.remove()
-    el.style.visibility = ''
-  }
-  animation.onfinish = clear
-  return () => {
-    animation.cancel()
-    clear()
-  }
 }
