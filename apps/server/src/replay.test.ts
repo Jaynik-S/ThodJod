@@ -26,6 +26,22 @@ function fixture() {
   return { r, a, b, token, move, act }
 }
 
+it.each(['direct', 'undo', 'reset'] as const)('offers Locate alone for a %s placement', (path) => {
+  const { r, a, b, move, act } = fixture()
+  if (path !== 'direct') {
+    move(80)
+    act({ type: path })
+  }
+  act({ type: 'play', card: 3, to: 0, index: 3 })
+  for (const player of [a, b]) {
+    const entry = view(r, player, 2).history.at(-1)!
+    expect(entry.cards).toEqual([3])
+    expect(entry.groups).toEqual([[0, 1, 2, 3]])
+    expect(entry.replayTurn).toBeUndefined()
+  }
+  expect(r.history.at(-1)?.replayTurn).toBe(1)
+})
+
 it('preserves accepted board edits across the undo window and restarts without broadcasting them', async () => {
   const { r, b, token, act, move } = fixture()
   move(350)

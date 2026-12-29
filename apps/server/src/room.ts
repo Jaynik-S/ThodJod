@@ -449,19 +449,28 @@ export function view(r: Room, me: string, now: number): RoomView {
   }
   const isSeated = r.players.some((p) => p.id === me)
   const myDraws = isSeated ? r.drawnCards?.[me] : undefined
-  const history = myDraws
-    ? r.history.map((entry) => {
-        if (
-          entry.playerId === me &&
-          entry.turn !== undefined &&
-          (entry.kind === 'draw' || entry.kind === 'auto' || entry.kind === 'skip')
-        ) {
-          const drawnCard = myDraws[entry.turn]
-          if (drawnCard !== undefined) return { ...entry, drawnCard }
-        }
-        return entry
-      })
-    : r.history
+  const history = r.history.map((entry) => {
+    // A play (including a new trio) contributes exactly one final journal
+    // edit from the hand. Only earlier edits rearranged existing cards.
+    // Draws contribute no edit of their own. Apply this to saved games too.
+    if (entry.replayTurn !== undefined) {
+      const replay = r.replays?.[entry.replayTurn]
+      if (!replay || replay.changes.length <= (entry.cards?.length ? 1 : 0)) {
+        entry = { ...entry }
+        delete entry.replayTurn
+      }
+    }
+    if (
+      myDraws &&
+      entry.playerId === me &&
+      entry.turn !== undefined &&
+      (entry.kind === 'draw' || entry.kind === 'auto' || entry.kind === 'skip')
+    ) {
+      const drawnCard = myDraws[entry.turn]
+      if (drawnCard !== undefined) return { ...entry, drawnCard }
+    }
+    return entry
+  })
   return {
     code: r.code,
     version: r.version,
