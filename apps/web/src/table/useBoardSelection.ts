@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { marqueeSelection, selectionDelta, type Point } from './boardSelection'
 import { BOARD_WIDTH, clientToBoard, DRAG_THRESHOLD_PX } from './model'
+import { playSound } from '../sound/audio'
 
 type Gesture = {
   pointerId: number
@@ -16,6 +17,7 @@ type Gesture = {
   groups: Group[] | null
   clientX: number
   clientY: number
+  picked: boolean
 }
 
 type Selection = {
@@ -70,7 +72,7 @@ export function useBoardSelection(
     e.currentTarget.setPointerCapture(e.pointerId)
     const { clientX, clientY, pointerId } = e
     const start = clientToBoard(clientX, clientY, boardRef.current.getBoundingClientRect())
-    gesture.current = { start, pointerId, groups, clientX, clientY }
+    gesture.current = { start, pointerId, groups, clientX, clientY, picked: false }
   }
 
   function update(e?: PointerEvent<HTMLDivElement>, finish = false) {
@@ -101,8 +103,13 @@ export function useBoardSelection(
       setSelection({ ids })
     } else if (finish) {
       clear()
+      playSound('move')
       send({ type: 'moveGroups', groupIds: [...ids], ...delta })
     } else {
+      if (!current.picked) {
+        current.picked = true
+        playSound('pick')
+      }
       setSelection({ ids, delta })
     }
   }

@@ -3,6 +3,7 @@ import { BookOpen, History, SlidersHorizontal, WifiOff } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
 import { FaultLineMark, MiniCardsIcon } from './BrandMark'
 import { FullscreenButton } from './FullscreenButton'
+import { SoundToggle } from './SoundToggle'
 import { GameRuntime, PlayerTime } from './GameRuntime'
 import { PlayerAvatar } from './PlayerAvatar'
 import { ThemePicker } from './ThemePicker'
@@ -133,6 +134,7 @@ export function GameHeader({
         </button>
         <ThemePicker />
         <FullscreenButton />
+        <SoundToggle />
         <button
           type="button"
           className={styles.outlineBtn}

@@ -10,9 +10,22 @@ import {
 } from '@thodjod/shared'
 import { Shell } from './shell/Shell'
 import { applyTheme, readSavedTheme } from './shell/themes'
+import { installAudioUnlock, playSound } from './sound/audio'
 import { inviteCode, releaseSeat, rememberSeat, roomLink, savedSeat, type Seat } from './roomLinks'
 
 applyTheme(readSavedTheme())
+installAudioUnlock()
+
+const GAMEPLAY_ACTIONS = new Set<Action['type']>([
+  'move',
+  'moveGroups',
+  'play',
+  'meld',
+  'draw',
+  'undo',
+  'reset',
+  'extend',
+])
 
 const socket: Socket<ServerEvents, ClientEvents> = io({
   autoConnect: false,
@@ -133,8 +146,10 @@ function App() {
         .timeout(10000)
         .emitWithAck('command', { action, version: room.version, id: crypto.randomUUID() })
       if (socket.id !== connection) return
-      if (!result.ok) setError(result.error)
-      else if (action.type === 'leave') clear(Boolean(room.game?.active))
+      if (!result.ok) {
+        if (GAMEPLAY_ACTIONS.has(action.type)) playSound('invalid')
+        setError(result.error)
+      } else if (action.type === 'leave') clear(Boolean(room.game?.active))
     } catch {
       if (socket.id === connection) recover()
     } finally {

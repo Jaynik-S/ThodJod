@@ -52,6 +52,7 @@ import handStyles from './Hand.module.css'
 import historyStyles from '../shell/History.module.css'
 import { usePlayEffects } from './usePlayEffects'
 import playStyles from './PlayEffects.module.css'
+import { playSound } from '../sound/audio'
 
 export interface TableProps {
   room: RoomView
@@ -385,8 +386,11 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
       const isNowActive = current.active || dist >= DRAG_THRESHOLD_PX
       if (!isNowActive) return
 
-      if (!current.active && current.kind === 'board') {
-        setSelectedBoard(null)
+      if (!current.active) {
+        playSound('pick')
+        if (current.kind === 'board') {
+          setSelectedBoard(null)
+        }
       }
 
       if (current.kind === 'board') {
@@ -481,6 +485,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
         })
 
         if (action) {
+          playSound('move')
           send(action)
         } else {
           const sourceEl = boardCardElsRef.current.get(current.cardId)
@@ -503,6 +508,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
             setSelectedHand((prev) => prev.filter((id) => id !== current.cardId))
             play(action)
           } else {
+            playSound('invalid')
             const sourceEl = handCardElsRef.current.get(current.cardId)
             safeAnimate(
               sourceEl,
@@ -512,6 +518,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
           }
         } else {
           if (current.reorderIndex !== current.startIndex) {
+            playSound('move')
             reorder(current.startIndex, current.reorderIndex)
           }
         }
@@ -599,9 +606,12 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
       clearStacks()
       setSelectedBoard(null)
       setClickHoverTarget(null)
+      if (!activeSelectedHand.includes(cardId)) {
+        playSound('pick')
+      }
       setSelectedHand((prev) => toggleHandSelection(prev, cardId))
     },
-    [clearStacks],
+    [clearStacks, activeSelectedHand],
   )
 
   // Explicit prepend / append click handler on target group
@@ -619,6 +629,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
         const card = activeSelectedBoard.cardId
         setSelectedBoard(null)
         setClickHoverTarget(null)
+        playSound('move')
         send({ type: 'move', card, to: targetGroupId, index, x: 0, y: 0 })
       }
     },
@@ -656,6 +667,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
           return
         }
         if (activeSelectedBoard.groupId === targetGroupId) {
+          playSound('pick')
           setSelectedBoard({ cardId, groupId: targetGroupId, cardIndex })
           return
         }
@@ -664,6 +676,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
       }
 
       // Otherwise select board card / suffix for click-to-move or split
+      playSound('pick')
       setSelectedHand([])
       setClickHoverTarget(null)
       setSelectedBoard({ cardId, groupId: targetGroupId, cardIndex })
@@ -696,6 +709,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
       const card = activeSelectedBoard.cardId
       setSelectedBoard(null)
       setClickHoverTarget(null)
+      playSound('move')
       send({ type: 'move', card, to: null, index: 0, x: pos.x, y: pos.y })
     },
     [controls.canManipulate, activeSelectedBoard, send],
@@ -711,6 +725,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
     const card = activeSelectedBoard.cardId
     setSelectedBoard(null)
     setClickHoverTarget(null)
+    playSound('move')
     send({ type: 'move', card, to: null, index: 0, x: pos.x, y: pos.y })
   }, [controls.canManipulate, activeSelectedBoard, board, send])
 

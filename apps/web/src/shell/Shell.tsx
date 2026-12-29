@@ -11,6 +11,7 @@ import { MissReview, type LoadReview } from './MissReview'
 import { EntryView } from './EntryView'
 import { GameHeader } from './GameHeader'
 import { LobbyView } from './LobbyView'
+import { useGameSounds } from '../sound/useGameSounds'
 import styles from './Shell.module.css'
 
 type ActiveDialog = null | 'history' | 'menu' | 'rules' | 'review'
@@ -50,6 +51,7 @@ export function Shell({
   const [dialog, setDialog] = useState<ActiveDialog>(null)
   const [peekingBoard, setPeekingBoard] = useState(false)
   const [placement, setPlacement] = useState<PlacementNotice | null>(null)
+  useGameSounds(room, clockOffset)
 
   const [location, setLocation] = useState<{ cards: number[]; message: string } | null>(null)
   useEffect(() => {
