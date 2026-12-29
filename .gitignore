@@ -11,4 +11,5 @@ coverage/
 *.log
 *.tsbuildinfo
 .neon
-.tmp-demo/
+.DS_Store
+Thumbs.db
