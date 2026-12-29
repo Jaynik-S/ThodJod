@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThodJod · Replay studies</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; font:15px/1.45 var(--font-sans,"Segoe UI",system-ui,sans-serif); color:var(--foreground,#40231b) }
+main { max-width:840px; margin:0 auto; padding-block:12px }
+nav { display:grid; grid-template-columns:repeat(5,1fr); gap:3px; margin-bottom:12px }
+nav button { background:none; border:0; border-bottom:2px solid transparent; line-height:1.4;
+  font-family:inherit; font-size:14px; font-weight:600; color:inherit; padding:10px 0; cursor:pointer; opacity:.72 }
+nav span { font-size:11px; margin-right:6px; font-variant-numeric:tabular-nums; opacity:.76 }
+nav button[aria-pressed=true] { opacity:1; border-color:var(--foreground,#ad4126) }
+nav button:hover { opacity:1; background:var(--secondary,#ad41260a) }
+.player { border-radius:var(--radius,14px); overflow:hidden; color:#40231b; background:#fffaf1 }
+header { display:flex; align-items:center; gap:9px; padding:12px 18px; background:#40231b; color:#fff4e3 }
+header svg { width:24px; height:24px; flex:none }
+header strong { font:700 20px Georgia,serif; letter-spacing:-.4px }
+#mode { font-size:13px; opacity:.92; margin-left:auto; font-weight:600 }
+#stage { display:block; width:100%; height:auto; background:radial-gradient(ellipse 80% 72% at 50% 42%,#cda687,#bf9478 55%,#af8166); box-shadow:inset 0 3px 14px #51291826 }
+#note { font-size:15px; margin:13px 0 0; line-height:1.5; text-wrap:pretty }
+@media(max-width:600px) {
+  nav span { display:block; margin:0 0 3px }
+  nav button { font-size:12px; padding:6px 0; line-height:1.3 }
+  header { padding:9px 12px }
+  header strong { font-size:18px }
+  #mode { font-size:12px }
+  #note { font-size:14px }
+}
+@media(max-width:400px) { nav button { font-size:11px } }
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Replay examples"></nav>
+<section class="player" aria-label="ThodJod replay">
+<header>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <path fill="#f9edda" d="M50 2 Q61 15 83 34 L62 34 41 49 41 34 17 34 Q39 15 50 2Z"/>
+    <path fill="#eba65d" d="M10 43H32V66L65 43H90C110 70 76 92 56 73Q57 87 68 97H32Q43 87 44 73C24 92 -10 70 10 43Z"/>
+  </svg>
+  <strong>ThodJod</strong><span id="mode"></span>
+</header>
+<svg id="stage" viewBox="0 0 680 418" role="img" aria-labelledby="description">
+  <title id="description"></title>
+  <defs>
+    <!-- Suit shapes from the table's CardArt.tsx. -->
+    <path id="H" d="M0 9.1C-2.8 5-9.5 1.3-9.5-4.1C-9.5-9.8-2.4-10.5 0-4.9C2.4-10.5 9.5-9.8 9.5-4.1C9.5 1.3 2.8 5 0 9.1Z"/>
+    <path id="D" d="M0-10Q3.7-4.3 7.8 0Q3.7 4.3 0 10Q-3.7 4.3-7.8 0Q-3.7-4.3 0-10Z"/>
+    <path id="S" d="M0-10C-3.1-6-9.4-2.2-9.4 2.2C-9.4 7.3-3 8.7-.8 3.5Q-.9 7.3-4.1 9.3H4.1Q.9 7.3.8 3.5C3 8.7 9.4 7.3 9.4 2.2C9.4-2.2 3.1-6 0-10Z"/>
+    <path id="C" d="M-1.9-1.5C-6.9-4.7-4.5-10 0-10C4.5-10 6.9-4.7 1.9-1.5C6.9-4.4 11.4.6 8.6 4.7C6.5 8 2.6 6.9.8 3.5Q.8 7.6 4 9.3H-4Q-.8 7.6-.8 3.5C-2.6 6.9-6.5 8-8.6 4.7C-11.4.6-6.9-4.4-1.9-1.5Z"/>
+    <linearGradient id="paper" x2=".3" y2="1">
+      <stop stop-color="#fffcf6"/><stop offset="1" stop-color="#fff8eb"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-35%" width="200%" height="180%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2.1" flood-color="#3e1c0e" flood-opacity=".24"/>
+    </filter>
+    <filter id="air" x="-55%" y="-35%" width="210%" height="190%">
+      <feDropShadow dx="1" dy="8" stdDeviation="6" flood-color="#3e1c0e" flood-opacity=".31"/>
+    </filter>
+  </defs>
+  <g id="rail"></g>
+  <g id="slot"></g>
+  <g id="cards"></g>
+  <g id="cue" fill="none" stroke="#ffe49a" stroke-width="3"></g>
+</svg>
+<script>
+const examples = [
+  {
+    name: 'Whole set', mode: 'History',
+    note: 'Slide 4♣–7♣ into the open space as one stack so the four cards keep their spacing and both neighboring sets stay put.',
+    board: [[48,61,'QH QC QS'], [172,181,'4C 5C 6C 7C'], [552,165,'6D 7D 8D 9D']],
+    moves: [
+      { from:'4C', space:[376,58], label:'Slide 4♣–7♣ together', bend:[-13,-27] }
+    ]
+  },
+  {
+    name: 'Split run', mode: 'Miss Review',
+    note: 'Keep A♠–3♠ in place and slide 4♠–5♠ together into a fresh column, leaving its top slot for the second 3♠ from hand.',
+    board: [[44,86,'8H 8C 8D'], [184,46,'AS 2S 3S 4S 5S'], [562,55,'5H 6H 7H']],
+    hand: ['2D','9C','KH','3S*'],
+    moves: [
+      { from:'4S', space:[352,82], label:'Split off 4♠–5♠', bend:[0,8] },
+      { from:'3S*', before:'4S', label:'Tuck the new 3♠ above 4♠', via:[550,45] }
+    ]
+  },
+  {
+    name: 'Transfer', mode: 'History',
+    note: 'Lift the exposed 8♦ from the diamond run and sweep below the hearts to complete the four eights without brushing the middle stack.',
+    board: [[102,90,'5D 6D 7D 8D'], [305,48,'2H 3H 4H'], [508,90,'8S 8H 8C']],
+    moves: [
+      { from:'8D', after:'8C', label:'Carry 8♦ around the hearts', via:[305,383] }
+    ]
+  },
+  {
+    name: 'Chain', mode: 'Miss Review',
+    note: 'Peel off 7♥–9♥ to expose 6♥, bring 6♥ and 6♣ into their own column, then play 6♠ from hand to complete the trio.',
+    board: [[166,17,'3H 4H 5H 6H 7H 8H 9H'], [410,49,'3C 4C 5C 6C'], [553,82,'KD KS KC']],
+    hand: ['2D','6S','10H','AC'],
+    moves: [
+      { from:'7H', space:[44,89], label:'Expose 6♥ by sliding 7♥–9♥' },
+      { from:'6H', space:[288,70], label:'Start a new set with 6♥' },
+      { from:'6C', after:'6H', label:'Bring 6♣ across from the clubs' },
+      { from:'6S', after:'6C', label:'Complete the set with 6♠' }
+    ]
+  },
+  {
+    name: 'New trio', mode: 'History',
+    note: 'Slide the nines up to clear a full landing space, then bring 2♦–4♦ in together from the table edge.',
+    board: [
+      [53,31,'3H 4H 5H 6H'], [53,233,'JS JH JC'], [179,58,'6C 7C 8C'], [179,232,'2S 2H 2C'],
+      [305,128,'9C 9S 9D'], [431,36,'4S 5S 6S'], [431,211,'7D 8D 9D* 10D'],
+      [557,59,'QC QD QH'], [557,232,'AH 2H* 3H*']
+    ],
+    moves: [
+      { from:'9C', space:[305,50], label:'Clear the lane with the nines' },
+      { enter:'2D 3D 4D', space:[305,220], label:'Play 2♦–4♦ as one set' }
+    ]
+  }
+]
+</script>
+
+<script>
+// These are authored moves for five examples. A card name with * is a second
+// physical copy. Every move takes a suffix, a hand card or a public entry.
+const W = 70, H = 94, step = 27
+const height = cards => H + step * (cards.length - 1)
+const stack = (x,y,cards) => ({ x,y,cards })
+const face = id => id.replace('*','')
+const svg = id => document.getElementById(id)
+const clamp = t => Math.max(0,Math.min(t,1))
+const smooth = t => t*t*(3-2*t)
+const navigation = document.querySelector('nav')
+
+function sequence(example) {
+  const board = example.board.map(([x,y,ids]) => stack(x,y,ids.split(' ')))
+  const locate = id => board.find(g => g.cards.includes(id))
+  const hand = (example.hand || []).map((id,i) =>
+    ({...stack(172+89*i,example.moves.some(m => m.from===id) ? 305 : 314,[id]), hand:true}))
+  let time = 0
+  return example.moves.map((move,index) => {
+    const target = locate(move.before || move.after)
+    const [x,y] = move.space || [target.x, move.before ? target.y-step : target.y+step*target.cards.length]
+    const held = hand.find(g => g.cards[0]===move.from)
+    let packet
+    if (move.enter) {
+      packet = stack(x,424,move.enter.split(' '))
+    } else if (held) {
+      packet = hand.splice(hand.indexOf(held),1)[0]
+    } else {
+      const source = locate(move.from)
+      const cut = source.cards.indexOf(move.from)
+      packet = stack(source.x,source.y+step*cut,source.cards.splice(cut))
+      if (!source.cards.length) board.splice(board.indexOf(source),1)
+    }
+    const fixed = structuredClone([...board,...hand])
+    const above = move.before ? fixed.splice(board.indexOf(target),1) : []
+    if (move.before) {
+      target.cards.unshift(...packet.cards)
+      target.y = y
+    } else if (move.after) {
+      target.cards.push(...packet.cards)
+    } else {
+      board.push(stack(x,y,packet.cards.slice()))
+    }
+    const [bx,by] = move.bend || [0,-9]
+    const via = move.via || [(packet.x+x)/2+bx,(packet.y+y)/2+by]
+    const distance = Math.hypot(x-packet.x,y-packet.y)
+    const start = time
+    const lead = index ? 185 : 380
+    const travel = Math.round(490 + Math.min(650,distance*1.55) + (move.via ? 140 : 0))
+    time += lead + travel + (index===example.moves.length-1 ? 420 : 265)
+    return { fixed,above,packet,x,y,via,move,start,lead,travel,end:time,result:structuredClone(board) }
+  })
+}
+
+// Board art follows the app's 70 × 94 card with a 27px exposed strip.
+function pip(s,x,y,size,flip=false) {
+  return '<use href="#'+s+'" transform="translate('+x+' '+y+') scale('+size/20+') rotate('+(flip?180:0)+')"/>'
+}
+function bodyArt(rank,s) {
+  if (rank==='A') return pip(s,35,60,26)
+  if ('JQK'.includes(rank)) {
+    const shape = {
+      J:'M20 55 Q28 38 42 47 Q47 35 55 40 L43 49 L49 56Z M20 58 H50 V61 H20Z',
+      Q:'M21 57 L19 45 Q29 51 35 40 Q42 51 51 45 L49 57Z M21 59 H49 V62 H21Z',
+      K:'M20 56 L18 41 L27 49 L35 37 L43 49 L52 41 L50 56Z M20 58 H50 V61 H20Z'
+    }[rank]
+    return '<path fill="#b98740" d="'+shape+'"/>'+pip(s,35,76,14)
+  }
+  const n = +rank
+  const rows = n<4 ? [] : n<6 ? [42,78] : n<9 ? [40,60,80] : [39,53,67,81]
+  const centers = [[],[],[43,77],[41,60,79],[],[60],[],[50],[50,70],[60],[46,74]][n]
+  const marks = [...rows.flatMap(y=>[[24,y],[46,y]]),...centers.map(y=>[35,y])]
+  return marks.map(([x,y])=>pip(s,x,y,n>8?8.8:n>5?10:11.8,y>60)).join('')
+}
+function card(id,i) {
+  const s = face(id).slice(-1), rank = face(id).slice(0,-1)
+  const ink = 'HD'.includes(s) ? '#b93424' : '#40231b'
+  return `<g data-id="${id}" transform="translate(0 ${i*step})" fill="${ink}">
+    <rect width="70" height="94" rx="7" fill="url(#paper)" stroke="#997861" stroke-width=".85"/>
+    <text x="${rank==='10'?25:26}" y="20.5" font-family="Georgia,serif" font-size="20" font-weight="bold" text-anchor="middle">${rank}</text>
+    ${pip(s,rank==='10'?46:44,13.5,16)}${bodyArt(rank,s)}
+  </g>`
+}
+function still(g) {
+  return `<g transform="translate(${g.x} ${g.y})" filter="url(#shadow)">${g.cards.map(card).join('')}</g>`
+}
+function outline(x,y,h,attr='') {
+  return `<rect x="${x-4}" y="${y-4}" width="${W+8}" height="${h+8}" rx="10" ${attr}/>`
+}
+
+function makeDemo(example) {
+  const beats = sequence(example)
+  let shown
+  svg('rail').innerHTML = example.hand ? `
+    <path fill="#f5e5cd" d="M0 293H680V418H0Z"/>
+    <path stroke="#855c45" d="M0 293H680"/>
+    <text fill="#704b38" x="86" y="361" text-anchor="middle" font-family="Georgia,serif" font-size="19" font-style="italic">Hand</text>` : ''
+  function draw(time) {
+    const b = beats.find(b=>time<=b.end) || beats.at(-1)
+    const { fixed,above,packet,x,y,via,move,start,lead,travel } = b
+    if (shown!==b) {
+      shown=b
+      const gap = move.before ? step : height(packet.cards)
+      svg('slot').innerHTML = move.space || move.before
+        ? outline(x,y,gap,'fill="#fff4cc" fill-opacity=".14" stroke="#fff0c8" stroke-width="2" stroke-dasharray="6 5"')
+        : ''
+      svg('cards').innerHTML = fixed.map(still).join('')+
+        '<g id="moving">'+packet.cards.map(card).join('')+'</g>'+above.map(still).join('')
+      svg('cue').innerHTML = outline(0,0,height(packet.cards))
+    }
+    const t = clamp((time-start-lead)/travel)
+    // One eased path for the whole packet, with a shallow lift and a soft landing.
+    const u = smooth(t), v = 1-u
+    const lift = Math.sin(Math.PI*u)
+    const px = v*v*packet.x + 2*v*u*via[0] + u*u*x
+    const py = v*v*packet.y + 2*v*u*via[1] + u*u*y
+    const transform = `translate(${px} ${py}) translate(35 47) scale(${1+.022*lift}) translate(-35 -47)`
+    const group = svg('moving')
+    group.setAttribute('transform',transform)
+    group.setAttribute('filter',lift>.1?'url(#air)':'url(#shadow)')
+    svg('slot').setAttribute('opacity',1-clamp(u*1.7))
+    svg('cue').setAttribute('transform',transform)
+    svg('cue').setAttribute('opacity',1-.65*lift)
+    if (move.before) svg('cue').firstElementChild.setAttribute('height',H+8-(H-step)*smooth(clamp((u-.6)/.4)))
+  }
+  return { draw,ends:beats.map(b=>b.end),labels:beats.map(b=>b.move.label) }
+}
+</script>
+
+<style>
+  #transport,
+  #transport * {
+    box-sizing: border-box;
+  }
+
+  #transport {
+    --tj-bg: #fffaf1;
+    --tj-surface: #fdf4e7;
+    --tj-surface-hover: #f5e6cf;
+    --tj-ink: #40231b;
+    --tj-ink-muted: rgba(64, 35, 27, 0.66);
+    --tj-rust: #ad4126;
+    --tj-rust-hover: #94351d;
+    --tj-rust-active: #7d2b16;
+    --tj-border: rgba(64, 35, 27, 0.15);
+    --tj-border-strong: rgba(64, 35, 27, 0.28);
+    --tj-track: rgba(64, 35, 27, 0.14);
+    --tj-focus: #ad4126;
+
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    background: var(--tj-bg);
+    color: var(--tj-ink);
+    border: 0;
+    border-radius: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    line-height: 1.25;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "status status"
+      "scrub scrub"
+      "actions speed";
+    row-gap: 6px;
+    column-gap: 8px;
+    align-items: center;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (min-width: 680px) {
+    #transport {
+      padding: 8px 16px 15px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "scrub scrub scrub"
+        "actions status speed";
+      row-gap: 6px;
+      column-gap: 10px;
+    }
+  }
+
+  #transport .tj-status {
+    grid-area: status;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 20px;
+    overflow: hidden;
+  }
+
+  #transport .tj-step-badge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 19px;
+    min-width: 34px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--tj-surface);
+    border: 1px solid var(--tj-border);
+    color: var(--tj-rust);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  #transport .tj-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--tj-ink);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #transport .tj-scrub {
+    grid-area: scrub;
+    position: relative;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    --pct: 0%;
+  }
+
+  #transport .tj-track-bg {
+    position: absolute;
+    left: 7px;
+    right: 7px;
+    top: 50%;
+    height: 4px;
+    transform: translateY(-50%);
+    border-radius: 999px;
+    background: var(--tj-track);
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  #transport .tj-track-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--pct);
+    background: var(--tj-rust);
+    border-radius: 999px;
+  }
+
+  #transport .tj-ticks {
+    position: absolute;
+    left: 7px;
+    right: 7px;
+    top: 50%;
+    height: 10px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  #transport .tj-tick {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 8px;
+    transform: translate(-50%, -50%);
+    border-radius: 1px;
+    background: rgba(64, 35, 27, 0.34);
+  }
+
+  #transport .tj-tick.is-passed {
+    background: var(--tj-rust);
+  }
+
+  #transport .tj-range {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  #transport .tj-range:focus {
+    outline: none;
+  }
+
+  #transport .tj-range:focus-visible {
+    outline: 2px solid var(--tj-focus);
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
+
+  #transport .tj-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: transparent;
+    border: 0;
+  }
+
+  #transport .tj-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--tj-rust);
+    border: 2px solid var(--tj-bg);
+    box-shadow: 0 1px 3px rgba(64, 35, 27, 0.32);
+    transition: transform 0.1s ease, background-color 0.12s ease;
+  }
+
+  #transport .tj-range:hover::-webkit-slider-thumb {
+    background: var(--tj-rust-hover);
+    transform: scale(1.1);
+  }
+
+  #transport .tj-range:active::-webkit-slider-thumb {
+    background: var(--tj-rust-active);
+    transform: scale(1.16);
+  }
+
+  #transport .tj-range::-moz-range-track {
+    height: 4px;
+    background: transparent;
+    border: 0;
+  }
+
+  #transport .tj-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--tj-rust);
+    border: 2px solid var(--tj-bg);
+    box-shadow: 0 1px 3px rgba(64, 35, 27, 0.32);
+    transition: transform 0.1s ease, background-color 0.12s ease;
+  }
+
+  #transport .tj-range:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  #transport .tj-actions {
+    grid-area: actions;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  #transport .tj-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid var(--tj-border);
+    background: var(--tj-surface);
+    color: var(--tj-ink);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+
+  #transport .tj-btn:hover:not(:disabled) {
+    background: var(--tj-surface-hover);
+    border-color: var(--tj-border-strong);
+  }
+
+  #transport .tj-btn:active:not(:disabled) {
+    background: #eedac0;
+  }
+
+  #transport .tj-btn:focus-visible {
+    outline: 2px solid var(--tj-focus);
+    outline-offset: 1px;
+  }
+
+  #transport .tj-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  #transport .tj-btn-primary {
+    width: 34px;
+    background: var(--tj-rust);
+    border-color: var(--tj-rust);
+    color: var(--tj-bg);
+  }
+
+  #transport .tj-btn-primary:hover:not(:disabled) {
+    background: var(--tj-rust-hover);
+    border-color: var(--tj-rust-hover);
+  }
+
+  #transport .tj-btn-primary:active:not(:disabled) {
+    background: var(--tj-rust-active);
+    border-color: var(--tj-rust-active);
+  }
+
+  #transport .tj-btn svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+    fill: currentColor;
+    pointer-events: none;
+  }
+
+  #transport .tj-speed {
+    grid-area: speed;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--tj-border);
+    background: var(--tj-surface);
+    flex-shrink: 0;
+  }
+
+  #transport .tj-speed-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 28px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--tj-ink-muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  #transport .tj-speed-btn:hover {
+    color: var(--tj-ink);
+    background: rgba(64, 35, 27, 0.06);
+  }
+
+  #transport .tj-speed-btn[aria-pressed="true"] {
+    background: var(--tj-rust);
+    color: var(--tj-bg);
+  }
+
+  #transport .tj-speed-btn:focus-visible {
+    outline: 2px solid var(--tj-focus);
+    outline-offset: 1px;
+  }
+  @media (min-width: 420px) {
+    #transport .tj-btn-primary { width:90px; gap:5px }
+    #transport .tj-btn-primary::after { content:attr(title); font:600 14px "Segoe UI",system-ui,sans-serif }
+    #transport .tj-speed-btn { min-width:38px; font-size:12px }
+  }
+  @media (max-width: 679px) {
+    #transport { padding:12px; row-gap:4px }
+    #transport .tj-label { font-size:13px }
+  }
+</style>
+
+<div id="transport" role="region" aria-label="Replay transport controls">
+  <div class="tj-status" aria-live="polite">
+    <span class="tj-step-badge" data-tj="step">0/0</span>
+    <span class="tj-label" data-tj="label">&nbsp;</span>
+  </div>
+
+  <div class="tj-scrub" data-tj="scrub">
+    <div class="tj-track-bg" aria-hidden="true">
+      <div class="tj-track-fill"></div>
+    </div>
+    <div class="tj-ticks" data-tj="ticks" aria-hidden="true"></div>
+    <input
+      class="tj-range"
+      data-tj="range"
+      type="range"
+      min="0"
+      max="0"
+      step="1"
+      value="0"
+      aria-label="Replay timeline"
+    />
+  </div>
+
+  <div class="tj-actions">
+    <button
+      type="button"
+      class="tj-btn tj-btn-primary"
+      data-tj="play"
+      aria-label="Play"
+      title="Play"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4.25 2.75a.75.75 0 0 1 1.13-.65l8.25 4.95a.75.75 0 0 1 0 1.29l-8.25 4.95a.75.75 0 0 1-1.13-.65V2.75Z" />
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      class="tj-btn"
+      data-tj="stepBtn"
+      aria-label="Step to next action"
+      title="Step"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3.25 3.1a.7.7 0 0 1 1.06-.6l5.95 3.9a.7.7 0 0 1 0 1.2l-5.95 3.9a.7.7 0 0 1-1.06-.6V3.1ZM11.5 2.75a.75.75 0 0 1 1.5 0v10.5a.75.75 0 0 1-1.5 0V2.75Z" />
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      class="tj-btn"
+      data-tj="reset"
+      aria-label="Reset to start"
+      title="Reset"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 2.75a.75.75 0 0 1 1.5 0v10.5a.75.75 0 0 1-1.5 0V2.75Zm9.75.35a.7.7 0 0 0-1.06-.6L5.74 6.4a.7.7 0 0 0 0 1.2l5.95 3.9a.7.7 0 0 0 1.06-.6V3.1Z" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="tj-speed" role="group" aria-label="Playback speed">
+    <button type="button" class="tj-speed-btn" data-speed="0.5" aria-pressed="false">0.5×</button>
+    <button type="button" class="tj-speed-btn" data-speed="1" aria-pressed="true">1×</button>
+    <button type="button" class="tj-speed-btn" data-speed="1.5" aria-pressed="false">1.5×</button>
+    <button type="button" class="tj-speed-btn" data-speed="2" aria-pressed="false">2×</button>
+  </div>
+</div>
+
+<script>
+  (() => {
+    const root = document.getElementById('transport')
+    const get = key => root.querySelector('[data-tj="'+key+'"]')
+    const play = get('play'), stepButton = get('stepBtn'), reset = get('reset')
+    const range = get('range'), ticks = get('ticks'), scrub = get('scrub')
+    const speeds = root.querySelectorAll('[data-speed]')
+    const ICON_PLAY =
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.25 2.75a.75.75 0 0 1 1.13-.65l8.25 4.95a.75.75 0 0 1 0 1.29l-8.25 4.95a.75.75 0 0 1-1.13-.65V2.75Z"/></svg>';
+    const ICON_PAUSE =
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.75 2.5h2.5a.75.75 0 0 1 .75.75v9.5a.75.75 0 0 1-.75.75h-2.5A.75.75 0 0 1 3 12.75v-9.5a.75.75 0 0 1 .75-.75Zm6 0h2.5a.75.75 0 0 1 .75.75v9.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1-.75-.75v-9.5a.75.75 0 0 1 .75-.75Z"/></svg>';
+    const ICON_REPLAY =
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 5.18 7.34.75.75 0 1 0-1.41-.5A4 4 0 1 1 8 4h.69L7.47 5.22a.75.75 0 0 0 1.06 1.06l2.5-2.5a.75.75 0 0 0 0-1.06l-2.5-2.5a.75.75 0 1 0-1.06 1.06L8.69 2.5H8Z"/></svg>';
+
+
+    const icons = { Play:ICON_PLAY, Pause:ICON_PAUSE, Replay:ICON_REPLAY }
+    let at=0, speed=1, total=0, frame=0, last, until
+    function update() {
+      const i = demo.ends.findIndex(t => at <= t)
+      demo.draw(at)
+      range.value = Math.round(at)
+      scrub.style.setProperty('--pct', at/total*100+'%')
+      Array.from(ticks.children).forEach((tick,j) => tick.classList.toggle('is-passed',at>=demo.ends[j]))
+      if (get('label').textContent !== demo.labels[i]) {
+        const count = (i+1)+'/'+demo.ends.length
+        get('step').textContent = count
+        get('label').textContent = demo.labels[i]
+        range.setAttribute('aria-valuetext','Step '+count+' · '+demo.labels[i])
+      }
+      const state = frame ? 'Pause' : at===total ? 'Replay' : 'Play'
+      if (play.title !== state) {
+        play.title = state
+        play.setAttribute('aria-label',state)
+        play.innerHTML = icons[state]
+      }
+      stepButton.disabled = at===total
+      reset.disabled = at===0 && !frame
+    }
+    function stop() {
+      cancelAnimationFrame(frame)
+      frame=0
+      last=undefined
+    }
+    function tick(now) {
+      at = Math.min(until,at+Math.min(100,now-(last??now))*speed)
+      last=now
+      if (at===until) stop()
+      else frame=requestAnimationFrame(tick)
+      update()
+    }
+    function run(t) {
+      stop()
+      until=t
+      frame=requestAnimationFrame(tick)
+      update()
+    }
+    play.onclick=()=>{
+      if (frame) { stop(); update(); return }
+      if (at===total) at=0
+      run(total)
+    }
+    stepButton.onclick=()=>run(demo.ends.find(t=>t>at))
+    reset.onclick=()=>window.resetTransport(false)
+    range.oninput=()=>{ stop(); at=range.valueAsNumber; update() }
+    speeds.forEach(btn=>btn.onclick=()=>{
+      speed=Number(btn.dataset.speed)
+      speeds.forEach(el=>el.setAttribute('aria-pressed',String(el===btn)))
+    })
+    window.resetTransport=(autoplay=false)=>{
+      stop()
+      at=0
+      total=demo.ends.at(-1)
+      range.max=total
+      ticks.innerHTML=demo.ends.slice(0,-1).map(t=>'<span class="tj-tick" style="left:'+100*t/total+'%"></span>').join('')
+      if (autoplay) run(total)
+      else update()
+    }
+  })()
+</script>
+</section>
+<p id="note" aria-live="polite"></p>
+</main>
+<script>
+function choose(i,play) {
+  const example = examples[i]
+  Array.from(navigation.children).forEach((el,j) => el.setAttribute('aria-pressed',String(i===j)))
+  svg('mode').textContent = example.mode
+  svg('description').textContent = example.note
+  svg('note').textContent = example.note
+  window.demo = makeDemo(example)
+  window.resetTransport(play && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
+examples.forEach((example,i) => {
+  const button = document.createElement('button')
+  button.innerHTML = '<span>0'+(i+1)+'</span>'+example.name
+  button.onclick = () => choose(i,true)
+  navigation.appendChild(button)
+})
+choose(0,false)
+</script>
+</body>
+</html>
