@@ -45,7 +45,8 @@ A **same-rank set** has three or four cards in different suits. A **same-suit ru
 <summary>Finishing order, timers and reconnecting</summary>
 
 - **Placements** — Empty hands place immediately. The last player places automatically. If the pile runs out or the host ends play after a finisher, remaining players rank by fewest cards. Ties share a place (1, 2, 2, 4).
-- **Timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips. **Grace off** ends the turn at zero. Both a skip and a timeout draw one card under the usual draw rule.
+- **Time used** — The stopwatch under each name adds up that player’s turns, including extensions and overtime, even when the countdown is off. It survives refreshes, appears in Final standings and resets for a rematch. Collapsed seats show only the active player’s time.
+- **Turn timer** — Off by default. Set 5–3,600 seconds in **Host controls**. With **Grace on**, overtime lasts until the player finishes or the host skips. **Grace off** ends the turn at zero. Both a skip and a timeout draw one card under the usual draw rule.
 - **Rejoin** — Refresh in the same browser profile at the same address. After **Leave room**, rejoin with the original code. Clearing site data loses your seat.
 - **Offline** — With others online, a disconnected player’s turn ends with the same draw rule after 60 seconds. Hosting transfers after the same delay. Fully offline rooms expire after 24 hours by default.
 

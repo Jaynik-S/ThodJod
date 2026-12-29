@@ -1,6 +1,14 @@
 import { PlayerAvatar } from '../shell/PlayerAvatar'
-import type { Action, RoomView } from '@thodjod/shared'
-import { AlertTriangle, Clock, RotateCcw, SkipForward, Undo2, WifiOff } from 'lucide-react'
+import { TIME_EXTENSIONS, type Action, type RoomView } from '@thodjod/shared'
+import {
+  AlertTriangle,
+  Clock,
+  TimerReset,
+  RotateCcw,
+  SkipForward,
+  Undo2,
+  WifiOff,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { DeckCardIcon } from './CardArt'
 import { canHostSkipTurn, computeTimerState, isTimerTicking } from './model'
@@ -59,6 +67,8 @@ export function TurnRail({
   const hostSkipEnabled = canHostSkipTurn(room, timerState, pending)
   const hasTimerCluster = Boolean(timerState.label || showHostSkip || timerState.skipLabel)
 
+  const extensions = game.extensionsLeft ?? 0
+  const showExtension = isMyTurn && room.timer.mode !== 'off' && game.deadline !== null
   const drawLabel = `Draw 1 (${game.pileCount} left)`
   const drawHint = game.valid ? drawLabel : `${drawLabel} and restore the starting board`
   const drawOvertime = canDraw && timerState.isOvertime
@@ -159,6 +169,26 @@ export function TurnRail({
             <span className={styles.drawCount}>{game.pileCount} left</span>
           </span>
         </button>
+        {showExtension && (
+          <div className={styles.extensionZone}>
+            <button
+              type="button"
+              className={styles.extension}
+              disabled={
+                pending || extensions === 0 || (room.timer.mode === 'auto' && timerState.isOvertime)
+              }
+              aria-label={`Reset timer (${extensions} of ${TIME_EXTENSIONS} left)`}
+              title={`Reset to ${room.timer.seconds}s · ${extensions} left this game`}
+              onClick={() => send({ type: 'extend' })}
+            >
+              <TimerReset size={18} aria-hidden="true" />
+              <span className={styles.extensionLabel}>Reset timer</span>
+              <b>
+                {extensions}/{TIME_EXTENSIONS}
+              </b>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Center: Own turn keeps only functional timer/overtime/skip controls;
@@ -206,11 +236,23 @@ export function TurnRail({
 
       {/* Right: Undo & Reset turn */}
       <div className={styles.railTools}>
-        <button type="button" className={styles.undoBtn} onClick={onUndo} disabled={!canUndo}>
+        <button
+          type="button"
+          aria-label="Undo"
+          className={styles.undoBtn}
+          onClick={onUndo}
+          disabled={!canUndo}
+        >
           <Undo2 size={15} strokeWidth={2} aria-hidden="true" />
           <span>Undo</span>
         </button>
-        <button type="button" className={styles.resetBtn} onClick={onReset} disabled={!canReset}>
+        <button
+          type="button"
+          aria-label="Reset turn"
+          className={styles.resetBtn}
+          onClick={onReset}
+          disabled={!canReset}
+        >
           <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
           <span>Reset turn</span>
         </button>

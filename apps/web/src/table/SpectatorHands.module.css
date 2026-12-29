@@ -1,0 +1,345 @@
+/* ============================================================
+   Finished-Player Spectator Hands Rail
+   ============================================================ */
+.rail {
+  --rail-bg: var(--hand-bg, var(--cream, #f5ead9));
+  --rail-ink: var(--hand-ink, var(--ink, #402c24));
+  --rail-muted: color-mix(in srgb, var(--rail-ink) 68%, transparent);
+  --rail-accent: var(--hand-accent, var(--accent, #9b412b));
+  --rail-on-accent: var(--hand-accent-ink, var(--hand-bg, var(--paper, #fffaf1)));
+  --rail-border: color-mix(in srgb, var(--rail-ink) 14%, transparent);
+
+  flex: none;
+  background: var(--rail-bg);
+  border-top: 1px solid var(--rail-border);
+  color: var(--rail-ink);
+  padding: 7px clamp(12px, 2vw, 32px) 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  z-index: 5;
+  font-variant-numeric: tabular-nums;
+}
+
+.locateNotice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(92vw, 480px);
+  padding: 5px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  background: var(--header-bg, var(--ink, #402c24));
+  color: var(--paper, #fffaf1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  z-index: 7;
+}
+
+/* ============================================================
+   Header Row: Finished Badge | Player Tabs | Viewing Label
+   ============================================================ */
+.header {
+  display: grid;
+  grid-template: 'finish tabs viewing' auto / minmax(155px, 1fr) minmax(0, auto) minmax(155px, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.finishedStatus {
+  grid-area: finish;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--rail-ink);
+  white-space: nowrap;
+}
+
+.finishedIcon {
+  flex: none;
+  color: var(--rail-accent);
+}
+
+.finishedText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabs {
+  grid-area: tabs;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.tab {
+  --tab-color: var(--rail-accent);
+
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 3px 11px 3px 5px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--rail-ink);
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+
+.tab:hover {
+  background: color-mix(in srgb, var(--rail-ink) 7%, transparent);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--rail-accent);
+  outline-offset: 1px;
+}
+
+.tabActiveTurn {
+  border-color: color-mix(in srgb, var(--rail-ink) 26%, transparent);
+  background: color-mix(in srgb, var(--rail-ink) 5%, transparent);
+}
+
+.tabSelected {
+  background: var(--tab-color);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tabSelected .tabCount {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.tabSelected:hover {
+  background: color-mix(in srgb, var(--tab-color) 90%, white);
+}
+
+.tabAvatar {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.tabOffline {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 13px;
+  height: 13px;
+  padding: 1.5px;
+  border-radius: 50%;
+  background: var(--rail-bg);
+  color: var(--rail-muted);
+}
+
+.tabName {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--rail-ink) 10%, transparent);
+  color: var(--rail-ink);
+}
+
+.turnBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--rail-ink);
+  color: var(--rail-bg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.viewing {
+  grid-area: viewing;
+  max-width: 100%;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--rail-muted);
+  white-space: nowrap;
+}
+
+.viewingIcon {
+  flex: none;
+}
+
+.viewingText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+   Card Stage (Matches Real Hand Cards, Read-Only)
+   ============================================================ */
+.stage {
+  position: relative;
+  width: 100%;
+  height: clamp(102px, 13.5dvh, 118px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  scrollbar-width: thin;
+}
+
+.stageScrollable {
+  overflow-x: auto;
+  min-height: 114px;
+}
+
+.card {
+  position: absolute;
+  bottom: 0;
+  border-radius: 8px;
+  background: var(--card-face);
+  border: 1px solid rgba(64, 44, 36, 0.15);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.14),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  color: var(--ink, #402c24);
+  pointer-events: none;
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  border: 1px solid rgba(167, 122, 72, 0.17);
+  border-radius: 5px;
+}
+
+.red {
+  color: var(--red, #b93424);
+}
+
+.scrollSpacer {
+  position: absolute;
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* ============================================================
+   Responsive Breakpoints
+   ============================================================ */
+@media (max-width: 1250px) {
+  .header:has(.tab:nth-child(5)) {
+    grid-template: 'finish viewing' auto 'tabs tabs' auto / minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .header {
+    grid-template: 'finish viewing' auto 'tabs tabs' auto / minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 699px) {
+  .rail {
+    padding: 6px 10px 7px;
+    gap: 6px;
+  }
+
+  .finishedStatus,
+  .viewing {
+    font-size: 12.5px;
+  }
+
+  .tab {
+    height: 32px;
+    padding: 2px 9px 2px 4px;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+
+  .tabAvatar {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tabName {
+    max-width: 84px;
+  }
+
+  .stage {
+    height: 92px;
+  }
+
+  .stageScrollable {
+    min-height: 98px;
+  }
+}
+
+@media (max-width: 404px) {
+  .stage {
+    width: calc(100% + 14px);
+    margin-inline: -7px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 540px) {
+  .rail {
+    padding-block: 5px 6px;
+    gap: 5px;
+  }
+
+  .stage {
+    height: 86px;
+  }
+
+  .stageScrollable {
+    min-height: 92px;
+  }
+}

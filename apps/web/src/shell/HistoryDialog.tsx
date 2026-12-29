@@ -1,171 +1,32 @@
 import { useMemo, useState } from 'react'
-import { AlertCircle, LocateFixed, Play, X } from 'lucide-react'
-import { HistoryReplay, type LoadReplay } from './HistoryReplay'
-import { suit, type Group, type RoomView } from '@thodjod/shared'
+import { AlertCircle, Clock, EyeOff, LocateFixed, Play, Trophy, X } from 'lucide-react'
+import { suit, type RoomView } from '@thodjod/shared'
 import { cardShortLabel, suitInfo } from '../table/model'
-import { formatClockTime, formatRelativeTime } from './utils'
+import { HistoryReplay, type LoadReplay } from './HistoryReplay'
+import { PlayerAvatar } from './PlayerAvatar'
+import { formatClockTime, formatRelativeTime, ordinal } from './utils'
+import {
+  countHistoryCategories,
+  formatShortClockTime,
+  locateHistoryEntry,
+  matchesHistoryFilter,
+  resolveHistoryItems,
+  type HistoryEntry,
+  type HistoryFilter,
+  type HistoryPlayer,
+  type LocateResult,
+  type LocateStatus,
+} from './historyModel'
 import dialogStyles from './Dialogs.module.css'
 import historyStyles from './History.module.css'
 
-const TOTAL_CARDS = 156
-
-export type HistoryEntry = RoomView['history'][number]
-export type LocateStatus = 'intact' | 'changed' | 'partial' | 'missing'
-
-export type LocateResult = {
-  played: number[]
-  cards: number[]
-  missing: number[]
-  status: LocateStatus
-  message: string
-  hint: string
-}
-
-function isValidCardId(id: number): boolean {
-  return Number.isInteger(id) && id >= 0 && id < TOTAL_CARDS
-}
-
-function uniqueValidCards(cards: readonly number[] | undefined): number[] {
-  if (!cards || cards.length === 0) return []
-  const seen = new Set<number>()
-  const result: number[] = []
-  for (const id of cards) {
-    if (!isValidCardId(id) || seen.has(id)) continue
-    seen.add(id)
-    result.push(id)
-  }
-  return result
-}
-
-function sameCardSet(a: readonly number[], b: readonly number[]): boolean {
-  if (a.length !== b.length) return false
-  const setB = new Set(b)
-  if (setB.size !== b.length) return false
-  for (const id of a) {
-    if (!setB.has(id)) return false
-  }
-  return true
-}
-
-function formatCardList(cards: readonly number[]): string {
-  return cards.map(cardShortLabel).join(', ')
-}
-
-export function locateHistoryEntry(
-  entry: HistoryEntry,
-  board: readonly Group[] | null | undefined,
-): LocateResult | null {
-  const played = uniqueValidCards(entry.cards)
-  if (played.length === 0) return null
-
-  const boardMap = new Map<number, { groupIndex: number; cards: readonly number[] }>()
-  if (board) {
-    for (let groupIndex = 0; groupIndex < board.length; groupIndex++) {
-      const group = board[groupIndex]!
-      for (const cardId of group.cards) {
-        if (isValidCardId(cardId) && !boardMap.has(cardId)) {
-          boardMap.set(cardId, { groupIndex, cards: group.cards })
-        }
-      }
-    }
-  }
-
-  const found: number[] = []
-  const missing: number[] = []
-  const currentGroupIndices = new Set<number>()
-  const originalGroupIndices = new Set<number>()
-  let groupChanged = false
-
-  for (const cardId of played) {
-    const loc = boardMap.get(cardId)
-    if (!loc) {
-      missing.push(cardId)
-      continue
-    }
-    found.push(cardId)
-    currentGroupIndices.add(loc.groupIndex)
-    const originalGroupIndex = entry.groups?.findIndex((group) => group.includes(cardId)) ?? -1
-    if (originalGroupIndex !== -1) {
-      originalGroupIndices.add(originalGroupIndex)
-      const originalGroup = entry.groups![originalGroupIndex]!
-      if (!sameCardSet(originalGroup, loc.cards)) {
-        groupChanged = true
-      }
-    }
-  }
-
-  const expectedGroupCount = originalGroupIndices.size > 0 ? originalGroupIndices.size : 1
-  const splitAcrossMelds =
-    found.length > 1 &&
-    currentGroupIndices.size > 1 &&
-    currentGroupIndices.size > expectedGroupCount
-  if (splitAcrossMelds) {
-    groupChanged = true
-  }
-
-  if (found.length === 0) {
-    const allLabels = formatCardList(played)
-    const hasBoard = Boolean(board && board.length > 0)
-    const verb = played.length === 1 ? 'is' : 'are'
-    const phrase = hasBoard ? 'no longer on the board' : 'not on the board'
-    return {
-      played,
-      cards: [],
-      missing,
-      status: 'missing',
-      hint: 'Not on board',
-      message: `${allLabels} ${verb} ${phrase}.`,
-    }
-  }
-
-  const foundLabels = formatCardList(found)
-
-  if (missing.length > 0) {
-    const missingLabels = formatCardList(missing)
-    const missingVerb = missing.length === 1 ? 'is' : 'are'
-    return {
-      played,
-      cards: found,
-      missing,
-      status: 'partial',
-      hint: `${found.length} of ${played.length} on board`,
-      message: `Located ${found.length} of ${played.length} cards (${foundLabels}) — ${missingLabels} ${missingVerb} no longer on the board.`,
-    }
-  }
-
-  if (groupChanged) {
-    if (splitAcrossMelds) {
-      return {
-        played,
-        cards: found,
-        missing: [],
-        status: 'changed',
-        hint: `Split (${currentGroupIndices.size} sets)`,
-        message: `Located ${foundLabels} — split across ${currentGroupIndices.size} sets since played.`,
-      }
-    }
-    const possessive =
-      found.length === 1
-        ? 'its set has changed since it was played'
-        : 'their set has changed since played'
-    return {
-      played,
-      cards: found,
-      missing: [],
-      status: 'changed',
-      hint: 'Set changed',
-      message: `Located ${foundLabels} — ${possessive}.`,
-    }
-  }
-
-  return {
-    played,
-    cards: found,
-    missing: [],
-    status: 'intact',
-    hint: 'Locate',
-    message: `Located ${foundLabels} on the board.`,
-  }
+export {
+  locateHistoryEntry,
+  type HistoryEntry,
+  type HistoryFilter,
+  type HistoryPlayer,
+  type LocateResult,
+  type LocateStatus,
 }
 
 export function HistoryDialog({
@@ -182,18 +43,40 @@ export function HistoryDialog({
   onLocate: (cards: number[], message: string) => void
 }) {
   const board = room.game?.board ?? null
+  const [filter, setFilter] = useState<HistoryFilter>('all')
   const [selected, select] = useState<{ turn: number; text: string }>()
 
-  const items = useMemo(() => {
-    const reversed = [...room.history].reverse()
-    return reversed.map((entry, idx) => ({
-      key: `${entry.at}-${reversed.length - idx}`,
-      entry,
-      located: locateHistoryEntry(entry, board),
-    }))
-  }, [room.history, board])
+  const items = useMemo(
+    () => resolveHistoryItems(room.history, board, room.players, room.me),
+    [room.history, board, room.players, room.me],
+  )
 
+  const counts = useMemo(() => countHistoryCategories(items), [items])
+  const visibleItems = useMemo(
+    () => items.filter((item) => matchesHistoryFilter(item, filter)),
+    [items, filter],
+  )
   const hasClickablePlays = items.some((item) => item.located !== null)
+
+  const subtitle =
+    counts.turns > 0
+      ? `${counts.turns} ${counts.turns === 1 ? 'turn' : 'turns'} · Latest first`
+      : 'Latest first'
+
+  const tabs: { id: HistoryFilter; label: string; count: number }[] = [
+    { id: 'all', label: 'All', count: counts.all },
+    { id: 'plays', label: 'Plays', count: counts.plays },
+    { id: 'draws', label: 'Draws', count: counts.draws },
+  ]
+
+  const emptyMessage =
+    items.length === 0
+      ? 'No moves yet.'
+      : filter === 'plays'
+        ? 'No plays yet.'
+        : filter === 'draws'
+          ? 'No draws yet.'
+          : 'No moves yet.'
 
   return (
     <div
@@ -203,125 +86,253 @@ export function HistoryDialog({
       }}
     >
       <div
-        className={dialogStyles.drawer}
+        className={`${dialogStyles.drawer} ${historyStyles.drawer}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="history-dialog-title"
       >
-        <div className={dialogStyles.dialogHead}>
-          <h2 id="history-dialog-title" className={dialogStyles.dialogTitle}>
-            History
-          </h2>
-          <button
-            type="button"
-            className={dialogStyles.closeBtn}
-            onClick={onClose}
-            aria-label="Close history"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
+        <div
+          className={`${historyStyles.ledgerHeader} ${
+            items.length === 0 ? historyStyles.ledgerHeaderEmpty : ''
+          }`}
+        >
+          <div className={historyStyles.headerTop}>
+            <div className={historyStyles.titleGroup}>
+              <h2 id="history-dialog-title" className={dialogStyles.dialogTitle}>
+                History
+              </h2>
+              {items.length > 0 && <span className={historyStyles.headerSub}>{subtitle}</span>}
+            </div>
+            <button
+              type="button"
+              className={dialogStyles.closeBtn}
+              onClick={onClose}
+              aria-label="Close history"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
 
-        <div className={dialogStyles.body}>
-          {items.length === 0 ? (
-            <p className={dialogStyles.emptyState}>No moves yet.</p>
-          ) : (
-            <div className={dialogStyles.section}>
-              <div className={historyStyles.sectionHeader}>
-                <span className={dialogStyles.sectionTitle}>Latest first</span>
-                {hasClickablePlays && (
-                  <p className={historyStyles.hint}>
-                    Select a play to highlight those cards on the table.
-                  </p>
-                )}
-              </div>
-
-              <ol className={dialogStyles.list}>
-                {items.map(({ key, entry, located }) => {
-                  const turn = entry.replayTurn
-                  const replayButton = replay && turn !== undefined && (
+          {items.length > 0 && (
+            <div className={historyStyles.filterBar}>
+              <div className={historyStyles.filterTabs} role="tablist" aria-label="Filter history">
+                {tabs.map((tab) => {
+                  const active = filter === tab.id
+                  return (
                     <button
+                      key={tab.id}
                       type="button"
-                      className={historyStyles.replay}
-                      onClick={() => select({ turn, text: entry.text })}
+                      role="tab"
+                      aria-selected={active}
+                      className={`${historyStyles.filterTab} ${active ? historyStyles.filterTabActive : ''}`}
+                      onClick={() => setFilter(tab.id)}
                     >
-                      <Play size={12} aria-hidden="true" /> Replay
+                      <span>{tab.label}</span>
+                      <span className={historyStyles.filterCount}>{tab.count}</span>
                     </button>
                   )
-                  if (!located) {
-                    return (
-                      <li key={key} className={dialogStyles.historyRow}>
-                        <span className={dialogStyles.historyText}>{entry.text}</span>
-                        <time
-                          className={dialogStyles.historyTime}
-                          dateTime={new Date(entry.at).toISOString()}
-                          title={formatClockTime(entry.at)}
-                        >
-                          {formatRelativeTime(entry.at, room.now)}
-                        </time>
-                        {replayButton}
-                      </li>
-                    )
-                  }
-
-                  const cueClass =
-                    located.status === 'missing'
-                      ? `${historyStyles.locateCue} ${historyStyles.locateCueMissing}`
-                      : located.status === 'changed' || located.status === 'partial'
-                        ? `${historyStyles.locateCue} ${historyStyles.locateCueChanged}`
-                        : historyStyles.locateCue
-
-                  return (
-                    <li key={key} className={historyStyles.entryItem}>
-                      <button
-                        type="button"
-                        className={historyStyles.entryBtn}
-                        onClick={() => onLocate(located.cards, located.message)}
-                      >
-                        <span className={historyStyles.entryTop}>
-                          <span className={dialogStyles.historyText}>{entry.text}</span>
-                          <time
-                            className={dialogStyles.historyTime}
-                            dateTime={new Date(entry.at).toISOString()}
-                            title={formatClockTime(entry.at)}
-                          >
-                            {formatRelativeTime(entry.at, room.now)}
-                          </time>
-                        </span>
-
-                        <span className={historyStyles.entryMeta}>
-                          <span className={historyStyles.cardChips} aria-hidden="true">
-                            {located.played.map((cardId) => (
-                              <span
-                                key={cardId}
-                                className={`${historyStyles.cardChip} ${
-                                  suitInfo(suit(cardId)).isRed ? historyStyles.cardChipRed : ''
-                                }`}
-                              >
-                                {cardShortLabel(cardId)}
-                              </span>
-                            ))}
-                          </span>
-
-                          <span className={cueClass}>
-                            {located.status === 'missing' ? (
-                              <AlertCircle size={12} aria-hidden="true" />
-                            ) : (
-                              <LocateFixed size={12} aria-hidden="true" />
-                            )}
-                            <span>{located.hint}</span>
-                          </span>
-                        </span>
-                      </button>
-                      {replayButton}
-                    </li>
-                  )
                 })}
-              </ol>
+              </div>
+              {hasClickablePlays && (
+                <span className={historyStyles.headerHint}>Click Locate to highlight sets</span>
+              )}
             </div>
           )}
         </div>
+
+        <div className={historyStyles.ledgerBody}>
+          {visibleItems.length === 0 ? (
+            <p className={dialogStyles.emptyState}>{emptyMessage}</p>
+          ) : (
+            <ol className={historyStyles.ledgerList}>
+              {visibleItems.map((item) => {
+                const { entry, kind, turn, player, actorName, isMe, place, actionText, subNote } =
+                  item
+                const located = item.located
+                const replayTurn = entry.replayTurn
+                const replayButton = replay && replayTurn !== undefined && (
+                  <button
+                    type="button"
+                    className={historyStyles.replayBtn}
+                    onClick={() => select({ turn: replayTurn, text: entry.text })}
+                  >
+                    <Play size={12} aria-hidden="true" />
+                    <span>Replay</span>
+                  </button>
+                )
+
+                const isPlaced = place !== undefined
+                const isSystem = kind === 'system'
+                const showActorRow = Boolean(player || actorName) && (!isSystem || isPlaced)
+
+                const rowClassName = [
+                  historyStyles.ledgerRow,
+                  isPlaced ? historyStyles.ledgerRowPlaced : '',
+                  isSystem && !isPlaced ? historyStyles.ledgerRowSystem : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+
+                const statusClass =
+                  located?.status === 'missing'
+                    ? `${historyStyles.statusNote} ${historyStyles.statusNoteMissing}`
+                    : `${historyStyles.statusNote} ${historyStyles.statusNoteChanged}`
+
+                return (
+                  <li key={item.key} className={rowClassName}>
+                    <div className={historyStyles.gutter}>
+                      {turn !== undefined ? (
+                        <span
+                          className={`${historyStyles.turnTag} ${
+                            isPlaced ? historyStyles.turnTagPlaced : ''
+                          }`}
+                        >
+                          T{turn}
+                        </span>
+                      ) : (
+                        isSystem && <span className={historyStyles.systemDot} aria-hidden="true" />
+                      )}
+                      <span className={historyStyles.relTime}>
+                        {formatRelativeTime(entry.at, room.now)}
+                      </span>
+                    </div>
+
+                    <div className={historyStyles.entryContent}>
+                      {showActorRow ? (
+                        <div className={historyStyles.actorRow}>
+                          <div className={historyStyles.actorIdentity}>
+                            {player ? (
+                              <span className={historyStyles.avatarWrap}>
+                                <PlayerAvatar player={player} />
+                              </span>
+                            ) : (
+                              actorName && (
+                                <span className={historyStyles.avatarFallback} aria-hidden="true">
+                                  {actorName[0]?.toUpperCase() ?? '?'}
+                                </span>
+                              )
+                            )}
+                            <span className={historyStyles.actorName}>
+                              {player?.name ?? actorName}
+                            </span>
+                            {isMe && <span className={historyStyles.youBadge}>You</span>}
+                            {isPlaced && (
+                              <span className={historyStyles.placeBadge}>
+                                <Trophy size={11} aria-hidden="true" />
+                                <span>{ordinal(place)}</span>
+                              </span>
+                            )}
+                          </div>
+                          <time
+                            className={historyStyles.clockTime}
+                            dateTime={new Date(entry.at).toISOString()}
+                            title={formatClockTime(entry.at)}
+                          >
+                            {formatShortClockTime(entry.at)}
+                          </time>
+                        </div>
+                      ) : (
+                        <div className={historyStyles.systemRow}>
+                          <span className={historyStyles.systemText}>{actionText}</span>
+                          <time
+                            className={historyStyles.clockTime}
+                            dateTime={new Date(entry.at).toISOString()}
+                            title={formatClockTime(entry.at)}
+                          >
+                            {formatShortClockTime(entry.at)}
+                          </time>
+                        </div>
+                      )}
+
+                      {showActorRow && (
+                        <div
+                          className={`${historyStyles.actionLine} ${
+                            isPlaced ? historyStyles.actionLinePlaced : ''
+                          }`}
+                        >
+                          {kind === 'draw' && (
+                            <EyeOff
+                              size={14}
+                              className={historyStyles.actionIcon}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {(kind === 'auto' || kind === 'skip') && (
+                            <Clock
+                              size={14}
+                              className={historyStyles.actionIcon}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>{actionText}</span>
+                        </div>
+                      )}
+
+                      {(located || subNote || replayButton) && (
+                        <div className={historyStyles.footerRow}>
+                          <div className={historyStyles.footerLeft}>
+                            {located && (
+                              <button
+                                type="button"
+                                className={historyStyles.cardPillsBtn}
+                                aria-label={`Locate ${located.played.map(cardShortLabel).join(', ')}`}
+                                onClick={() => onLocate(located.cards, located.message)}
+                                title={located.message}
+                              >
+                                {located.played.map((cardId) => (
+                                  <span
+                                    key={cardId}
+                                    className={`${historyStyles.cardChip} ${
+                                      suitInfo(suit(cardId)).isRed ? historyStyles.cardChipRed : ''
+                                    }`}
+                                  >
+                                    {cardShortLabel(cardId)}
+                                  </span>
+                                ))}
+                              </button>
+                            )}
+                            {located && located.status !== 'intact' && (
+                              <span className={statusClass}>
+                                {located.status === 'missing' && (
+                                  <AlertCircle size={12} aria-hidden="true" />
+                                )}
+                                <span>{located.hint}</span>
+                              </span>
+                            )}
+                            {!located && subNote && (
+                              <span className={historyStyles.privateNote}>{subNote}</span>
+                            )}
+                          </div>
+
+                          {(located || replayButton) && (
+                            <div className={historyStyles.actionButtons}>
+                              {located && (
+                                <button
+                                  type="button"
+                                  className={`${historyStyles.locateBtn} ${
+                                    located.status === 'missing' ? historyStyles.locateBtnMuted : ''
+                                  }`}
+                                  onClick={() => onLocate(located.cards, located.message)}
+                                  title={located.message}
+                                >
+                                  <LocateFixed size={13} aria-hidden="true" />
+                                  <span>Locate</span>
+                                </button>
+                              )}
+                              {replayButton}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </div>
       </div>
+
       {selected && replay && room.game && (
         <HistoryReplay
           {...selected}

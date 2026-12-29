@@ -658,6 +658,9 @@
 }
 
 .podStatus {
+  max-width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
   margin-top: auto;
   display: inline-flex;
   align-items: center;
@@ -667,6 +670,25 @@
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.finishLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.podStatus time,
+.runnerSub time {
+  color: var(--ink);
+  padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.podStatus time svg,
+.runnerSub time svg {
+  color: var(--accent);
 }
 
 .podStatusFirst {
@@ -1380,6 +1402,16 @@
     padding: 2px 6px;
     gap: 3px;
     white-space: normal;
+  }
+
+  .podStatus {
+    flex-direction: column;
+    border-radius: 12px;
+  }
+
+  .podStatus time {
+    padding: 0;
+    border: 0;
   }
 
   .runner {
