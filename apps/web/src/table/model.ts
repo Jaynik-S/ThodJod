@@ -53,8 +53,12 @@ export function groupHeight(cardCount: number): number {
   return CARD_HEIGHT + Math.max(0, cardCount - 1) * CARD_STEP
 }
 
-export function computeBoardLogicalHeight(board: readonly Group[], bottomPad = 48): number {
-  let maxBottom = BOARD_MIN_HEIGHT
+export function computeBoardLogicalHeight(
+  board: readonly Group[],
+  bottomPad = 48,
+  minHeight = BOARD_MIN_HEIGHT,
+): number {
+  let maxBottom = minHeight
   for (const g of board) {
     const bottom = g.y + groupHeight(g.cards.length) + bottomPad
     if (bottom > maxBottom) maxBottom = bottom
@@ -62,9 +66,9 @@ export function computeBoardLogicalHeight(board: readonly Group[], bottomPad = 4
   return Math.ceil(maxBottom)
 }
 
-export function computeBoardScale(containerWidth: number): number {
+export function computeBoardScale(containerWidth: number, minScale = MIN_BOARD_SCALE): number {
   if (!Number.isFinite(containerWidth) || containerWidth <= 0) return 1
-  return Math.max(MIN_BOARD_SCALE, containerWidth / BOARD_WIDTH)
+  return Math.max(minScale, containerWidth / BOARD_WIDTH)
 }
 
 export function clientToBoard(

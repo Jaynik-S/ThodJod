@@ -5,9 +5,10 @@ import { BoardCardBodyArt, HandCardFaceArt, SuitIcon } from '../table/CardArt'
 import {
   BOARD_WIDTH,
   CARD_STEP,
-  CARD_WIDTH,
+  MIN_BOARD_SCALE,
   cardShortLabel,
   computeBoardLogicalHeight,
+  computeBoardScale,
   rankLabel,
   suitInfo,
   groupHeight,
@@ -59,36 +60,25 @@ export function Playback({
     () => new Set(replay.changes.flatMap((c) => c.added.flatMap(([, g]) => g.cards))),
     [replay],
   )
-  const focus = useMemo(() => {
-    const groups = [
-      ...start.filter((g) => g.cards.some((id) => involvedCards.has(id))),
-      ...steps.map((s) => s.board.find((g) => g.cards.includes(s.cards[0]))!),
-    ]
-    if (!groups.length) groups.push({ x: 0, y: 0, cards: [] })
-    return {
-      left: Math.min(...groups.map((g) => g.x)),
-      right: Math.max(...groups.map((g) => g.x + CARD_WIDTH)),
-      top: Math.min(...groups.map((g) => g.y)),
-      bottom: Math.max(...groups.map((g) => g.y + groupHeight(g.cards.length))),
-      height: computeBoardLogicalHeight([...start, ...groups]),
-    }
-  }, [start, steps, involvedCards])
-  const scale = Math.max(
-    0.48,
-    Math.min(
-      1.25,
-      (size.width - 48) / (focus.right - focus.left),
-      (size.height - 48) / (focus.bottom - focus.top),
-    ),
+  // Keep a single coordinate system through every step. Unlike the live
+  // table, playback needs no empty drop area below the last occupied stack.
+  const height = useMemo(
+    () =>
+      steps.reduce(
+        (max, step) => computeBoardLogicalHeight(step.board, 0, max),
+        computeBoardLogicalHeight(start, 0, 1),
+      ),
+    [start, steps],
   )
-  const height = focus.height
-  const verticalPad = Math.max(14, (size.height - (focus.bottom - focus.top) * scale) / 2)
+  const scale = Math.min(
+    computeBoardScale(size.width, 0),
+    Math.max(MIN_BOARD_SCALE, size.height / height),
+  )
   useLayoutEffect(() => {
-    const el = viewport.current!
-    const resize = () => setSize({ width: el.clientWidth, height: el.clientHeight })
-    const observer = new ResizeObserver(resize)
-    observer.observe(el)
-    resize()
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setSize({ width: contentRect.width, height: contentRect.height })
+    })
+    observer.observe(viewport.current!)
     return () => observer.disconnect()
   }, [])
 
@@ -121,25 +111,15 @@ export function Playback({
     const view = viewport.current!
     const action = current ?? next
     if (!action || !size.width) return
-    const group = board.find((g) => g.cards.includes(action.cards[0])) ?? action.target
-    function center(start: number, end: number, size: number, anchor: number, padding: number) {
-      const midpoint = (end - start) * scale + 32 <= size ? (start + end) / 2 : anchor
-      return midpoint * scale - size / 2 + padding
+    // An unusually deep table can still exceed the readable height.
+    // Reveal only offscreen moves, leaving normal boards at the live origin.
+    if (view.scrollHeight > view.clientHeight) {
+      const group = board.find((g) => g.cards.includes(action.cards[0])) ?? action.target
+      const top = group.y * scale
+      const bottom = top + groupHeight(group.cards.length) * scale
+      if (top < view.scrollTop) view.scrollTop = top
+      else if (bottom > view.scrollTop + size.height) view.scrollTop = bottom - size.height
     }
-    view.scrollLeft = center(
-      focus.left,
-      focus.right,
-      view.clientWidth,
-      group.x + CARD_WIDTH / 2,
-      16,
-    )
-    view.scrollTop = center(
-      focus.top,
-      focus.bottom,
-      view.clientHeight,
-      group.y + groupHeight(group.cards.length) / 2,
-      verticalPad,
-    )
     const fromHand = current?.played ? current : next?.played ? next : null
     if (fromHand)
       handRef.current
@@ -179,22 +159,17 @@ export function Playback({
   return (
     <div ref={root} className={styles.playback}>
       <div
-        className={styles.viewport}
+        className={`${table.boardScroll} ${styles.viewport}`}
         ref={viewport}
         data-testid="review-board"
-        style={{ paddingBlock: verticalPad }}
       >
         <div
-          className={styles.surface}
+          className={`${table.boardScaler} ${styles.surface}`}
           style={{ width: BOARD_WIDTH * scale, height: height * scale }}
         >
           <div
-            style={{
-              width: BOARD_WIDTH,
-              height,
-              transform: 'scale(' + scale + ')',
-              transformOrigin: 'top left',
-            }}
+            className={table.board}
+            style={{ width: BOARD_WIDTH, height, transform: `scale(${scale})` }}
           >
             {!board.length && !preview && <p className={styles.empty}>The table was empty</p>}
             {preview && !board.some((g) => overlaps(preview, g)) && (

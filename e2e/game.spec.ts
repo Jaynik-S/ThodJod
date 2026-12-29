@@ -991,6 +991,33 @@ test('rank and suit insert draws, manual order appends, and only the recipient s
   await other.close()
 })
 
+async function checkReplayFrame(page: Page, x: number, y: number) {
+  const surface = page.getByTestId('review-board')
+  const card = surface.locator('[data-review-card="0"]')
+  await expect(card).toBeVisible()
+  await expect
+    .poll(async () => {
+      const live = (await board(page).boundingBox())!
+      const frame = (await surface.boundingBox())!
+      const rect = (await card.boundingBox())!
+      const scale = live.width / 1360
+      return Math.max(
+        Math.abs(rect.width - 70 * scale),
+        Math.abs(rect.x - live.x - x * scale),
+        Math.abs(rect.y - frame.y - 4 - y * scale),
+      )
+    })
+    .toBeLessThan(1)
+  for (const region of [surface, page.locator('dialog[open]')]) {
+    expect(
+      await region.evaluate((el) => [
+        el.scrollWidth - el.clientWidth,
+        el.scrollHeight - el.clientHeight,
+      ]),
+    ).toEqual([0, 0])
+  }
+}
+
 test('History plays only public steps and returns to the live table on your turn', async ({
   browser,
 }) => {
@@ -1009,6 +1036,20 @@ test('History plays only public steps and returns to the live table on your turn
   await control('Pause').click()
   const surface = modal.getByTestId('review-board')
   await expect(modal.getByText('Step 0 of 2')).toBeVisible()
+  await checkReplayFrame(viewer, 350, 90)
+  await viewer.setViewportSize({ width: 1024, height: 700 })
+  await checkReplayFrame(viewer, 350, 90)
+  await viewer.setViewportSize({ width: 390, height: 844 })
+  await expect
+    .poll(() =>
+      surface.evaluate((el) => [
+        el.scrollWidth - el.clientWidth,
+        el.scrollHeight - el.clientHeight,
+      ]),
+    )
+    .toEqual([0, 0])
+  await viewer.setViewportSize({ width: 1440, height: 900 })
+  await checkReplayFrame(viewer, 350, 90)
   await expect(modal.getByTestId('review-hand')).toHaveCount(0)
   await expect(surface.locator('[data-review-card="54"]')).toHaveCount(0)
   await expect(modal.getByRole('timer')).toBeVisible()
@@ -1112,6 +1153,7 @@ test('Miss Review unlocks per finisher and replays private manual and timer miss
   await expect(dialog.getByText('2 missed turns · 4 playable options')).toBeVisible()
   await expect(highlights).toHaveCount(4)
   await expect(dialog.getByText('New trio')).toBeVisible()
+  await checkReplayFrame(host, 476, 120)
   await button(host, 'Play').click()
   await expect(played).toHaveCount(3)
   await expect(dialog.getByText('Step 1 of 1')).toBeVisible()
