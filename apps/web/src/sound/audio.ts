@@ -373,7 +373,7 @@ const mutedListeners = new Set<() => void>()
 let muted = readSavedMuted()
 let unlockInstalled = false
 
-function ensureContext(): AudioContext | null {
+export function ensureContext(): AudioContext | null {
   if (ctx) return ctx
   const Ctor = audioContextCtor()
   if (!Ctor) return null

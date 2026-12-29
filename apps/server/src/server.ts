@@ -1,6 +1,7 @@
 import Fastify from 'fastify'
 import helmet from '@fastify/helmet'
 import { readFile, readdir } from 'node:fs/promises'
+import { extname } from 'node:path'
 import { Server } from 'socket.io'
 import {
   commandSchema,
@@ -58,27 +59,28 @@ export async function server(config: {
   if (config.staticFiles) {
     const root = 'apps/web/dist/'
     // Register only the files emitted by this build. Requests never supply a disk path.
-    const assets = (await readdir(root + 'assets')).filter((file) => /\.(js|css)$/.test(file))
+    const types: Record<string, string> = {
+      '.html': 'text/html; charset=utf-8',
+      '.svg': 'image/svg+xml; charset=utf-8',
+      '.mp3': 'audio/mpeg',
+      '.js': 'text/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+    }
+    const assets = (await readdir(root + 'assets')).filter((file) => /\.(js|css|mp3)$/.test(file))
     for (const file of [
       'index.html',
       'fault-line.svg',
       ...assets.map((name) => 'assets/' + name),
     ]) {
       const body = await readFile(root + file)
-      const mime = file.endsWith('.js')
-        ? 'text/javascript'
-        : file.endsWith('.css')
-          ? 'text/css'
-          : file.endsWith('.svg')
-            ? 'image/svg+xml'
-            : 'text/html'
+      const mime = types[extname(file)]
       app.get(file === 'index.html' ? '/' : '/' + file, (_, res) =>
         res
           .header(
             'Cache-Control',
             file.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
           )
-          .type(mime + '; charset=utf-8')
+          .type(mime)
           .send(body),
       )
     }

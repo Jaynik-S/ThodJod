@@ -237,6 +237,7 @@ test.beforeAll(async () => {
   await db.save(palettes.r)
   await db.save(clocks.r)
   await db.save(podium.r)
+  await db.save({ ...podium.r, code: 'MUSIC' })
   await db.save(review.r)
   await db.save(shuffle.r)
   await db.save(replay.r)
@@ -358,6 +359,48 @@ test('untimed player totals survive refresh and freeze on handoff', async ({ bro
   await page.reload()
   await expect(first).toHaveAttribute('datetime', `PT${frozen}S`)
   await page.close()
+})
+
+test('Golden Hour plays once, Slow Pour loops in the lobby and gameplay stops music', async ({
+  page,
+  browser,
+}) => {
+  const room = { ...podium.r, code: 'MUSIC' }
+  await page.addInitScript((token) => {
+    localStorage.setItem('thodjod.seat', JSON.stringify({ type: 'resume', code: 'MUSIC', token }))
+    // Observe real decoded music sources without substituting the audio engine.
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer && this.buffer.duration > 10) {
+        const log = document.documentElement.dataset
+        const label = Math.round(this.buffer.duration) + (this.loop ? ' loop' : ' once')
+        log.tracks = (log.tracks ?? '') + label + '/'
+        this.addEventListener('ended', () => { log.stopped = label })
+      }
+      start.apply(this, args)
+    }
+  }, podium.seats[0].token)
+  const html = page.locator('html')
+  await page.goto(origin)
+  const results = page.getByRole('dialog', { name: 'Final standings' })
+  await expect(html).toHaveAttribute('data-tracks', '26 once/')
+  await results.getByRole('button', { name: 'View board' }).click()
+  await page.getByRole('button', { name: 'Show final standings' }).click()
+  const guest = await restore(browser, { r: room, seats: podium.seats }, 1)
+  await results.getByRole('button', { name: 'Play again' }).click()
+  await page.getByRole('button', { name: 'Return to lobby' }).click()
+  await expect(html).toHaveAttribute('data-stopped', '26 once')
+  await expect(html).toHaveAttribute('data-tracks', '26 once/31 loop/')
+  await page.setViewportSize({ width: 320, height: 640 })
+  const mute = page.getByRole('button', { name: 'Mute sound' })
+  await expect(mute).toBeInViewport({ ratio: 1 })
+  await mute.click()
+  await page.getByRole('button', { name: 'Unmute sound' }).click()
+  await page.getByRole('button', { name: 'Start game' }).click()
+  await expect(board(page)).toBeVisible()
+  await expect(html).toHaveAttribute('data-stopped', '31 loop')
+  await expect(html).toHaveAttribute('data-tracks', '26 once/31 loop/')
+  await guest.close()
 })
 
 test('eight-seat podium keeps tied players, board access and host rematch', async ({ browser }) => {

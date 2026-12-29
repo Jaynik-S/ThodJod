@@ -612,11 +612,13 @@
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .btnLabel {
     display: none;
   }
+}
 
+@media (max-width: 560px) {
   .ghostBtn,
   .outlineBtn {
     height: 34px;
@@ -633,7 +635,7 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 410px) {
   .brand,
   .left,
   .toolbar {
@@ -641,7 +643,7 @@
   }
 
   .wordmark {
-    font-size: 19px;
+    display: none;
   }
 
   .codeBtn {

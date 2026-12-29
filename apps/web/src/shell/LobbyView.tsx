@@ -27,6 +27,7 @@ import {
   type RoomView,
 } from '@thodjod/shared'
 import { FaultLineMark } from './BrandMark'
+import { SoundToggle } from './SoundToggle'
 import { roomLink } from '../roomLinks'
 import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
 import styles from './LobbyView.module.css'
@@ -112,6 +113,7 @@ export function LobbyView({
             <History size={15} aria-hidden="true" />
             <span className={styles.btnLabel}>History</span>
           </button>
+          <SoundToggle className={styles.ghostBtn} />
 
           <button
             type="button"

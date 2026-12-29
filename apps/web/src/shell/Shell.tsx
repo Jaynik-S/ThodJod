@@ -51,7 +51,7 @@ export function Shell({
   const [dialog, setDialog] = useState<ActiveDialog>(null)
   const [peekingBoard, setPeekingBoard] = useState(false)
   const [placement, setPlacement] = useState<PlacementNotice | null>(null)
-  useGameSounds(room, clockOffset)
+  useGameSounds(room, clockOffset, peekingBoard || dialog === 'review' || dialog === 'history')
 
   const [location, setLocation] = useState<{ cards: number[]; message: string } | null>(null)
   useEffect(() => {

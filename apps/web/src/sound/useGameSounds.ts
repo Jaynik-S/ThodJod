@@ -9,6 +9,7 @@ import {
   subscribeSoundMuted,
 } from './audio'
 import { detectRoomSounds } from './transitions'
+import { useBackgroundMusic } from './useBackgroundMusic'
 
 const TIMER_CHANNEL = 'timer'
 const LOW_TIME_SOUND_MS = 5000
@@ -17,8 +18,10 @@ export function useSoundMuted(): boolean {
   return useSyncExternalStore(subscribeSoundMuted, isSoundMuted, isSoundMuted)
 }
 
-export function useGameSounds(room: RoomView | null, clockOffset: number) {
+export function useGameSounds(room: RoomView | null, clockOffset: number, reviewing: boolean) {
   const muted = useSoundMuted()
+  const scene = !room ? null : !room.game ? 'lobby' : room.game.active === null ? 'standings' : null
+  useBackgroundMusic(scene, room?.code, muted || reviewing)
   const mutedRef = useRef(muted)
   mutedRef.current = muted
   const prevRoomRef = useRef<RoomView | null>(null)
