@@ -71,7 +71,7 @@
 }
 
 .waiting {
-  flex: 0 1 124px;
+  flex: 0 1 142px;
   min-width: calc(var(--slot) - var(--gap));
   container-type: inline-size;
 }
@@ -110,7 +110,7 @@
 }
 
 .finished .avatar,
-.finished .meta {
+.finished .nameRow {
   opacity: 0.65;
 }
 
@@ -160,6 +160,7 @@
 }
 
 .waiting .name {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -174,7 +175,29 @@
   color: color-mix(in srgb, var(--cream) 82%, transparent);
 }
 
-.detail strong {
+.cardCount,
+.playerTime {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.detail .playerTime {
+  padding-right: 5px;
+  border-right: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.nameRow strong {
+  font-size: 10px;
   color: var(--brand-gold);
 }
 
@@ -188,7 +211,7 @@
 }
 
 /* Let each waiting seat respond to the space left by the active name and tools. */
-@container (width < 94px) {
+@container (width < 120px) {
   .waiting .meta {
     display: none;
   }
@@ -267,7 +290,7 @@
 }
 
 @media (max-width: 440px) {
-  .header:has(.narrowName) .active .name {
+  .header:has(.narrowName) .active .nameRow {
     display: none;
   }
 
@@ -303,8 +326,16 @@
   }
 
   .header:has(.narrowName) .active .detail {
+    flex-direction: column;
+    gap: 2px;
     margin-top: 0;
     max-width: 60px;
+    justify-content: center;
+  }
+
+  .header:has(.narrowName) .active .playerTime {
+    border: 0;
+    padding: 0;
   }
 
   .toolbar {

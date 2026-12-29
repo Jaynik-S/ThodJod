@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { BookOpen, Check, Eye, LogOut, RotateCcw, Trophy } from 'lucide-react'
 import type { Action, RoomView } from '@thodjod/shared'
 import { HandCardFaceArt } from '../table/CardArt'
-import { GameRuntime } from './GameRuntime'
+import { GameRuntime, PlayerTime } from './GameRuntime'
 import { PlayerAvatar } from './PlayerAvatar'
 import {
   buildFinalStandings,
@@ -182,6 +182,7 @@ function PodiumStep({
   const isFirst = slot === 1
   const rank = player.rank ?? slot
   const { num, suffix } = splitOrdinal(rank)
+  const FinishIcon = isFirst ? Trophy : Check
   const statusText = formatCardsLeft(player.count)
   const colorName = getPlayerColorName(player.color)
   const avatarLabel = formatAvatarName(player.avatar)
@@ -255,14 +256,11 @@ function PodiumStep({
         <div
           className={`${styles.podStatus} ${isFirst ? styles.podStatusFirst : styles.podStatusSide}`}
         >
-          {player.count === 0 ? (
-            isFirst ? (
-              <Trophy size={12} aria-hidden="true" />
-            ) : (
-              <Check size={12} aria-hidden="true" />
-            )
-          ) : null}
-          <span>{statusText}</span>
+          <span className={styles.finishLabel}>
+            {player.count === 0 && <FinishIcon size={12} aria-hidden="true" />}
+            {statusText}
+          </span>
+          <PlayerTime player={player} />
         </div>
       </div>
     </li>
@@ -299,6 +297,7 @@ function RunnerPlayerCard({ player, isMe }: { player: StandingPlayer; isMe: bool
         <div className={styles.runnerSub}>
           <span>{formatCardsLeft(player.count)}</span>
           {player.count > 0 && <MiniCardFan count={player.count} />}
+          <PlayerTime player={player} />
         </div>
       </div>
     </li>

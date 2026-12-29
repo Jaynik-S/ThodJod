@@ -3,7 +3,7 @@ import { BookOpen, History, SlidersHorizontal, WifiOff } from 'lucide-react'
 import type { RoomView } from '@thodjod/shared'
 import { FaultLineMark, MiniCardsIcon } from './BrandMark'
 import { FullscreenButton } from './FullscreenButton'
-import { GameRuntime } from './GameRuntime'
+import { GameRuntime, PlayerTime } from './GameRuntime'
 import { PlayerAvatar } from './PlayerAvatar'
 import { ThemePicker } from './ThemePicker'
 import { ordinal } from './utils'
@@ -18,7 +18,7 @@ type GameHeaderProps = {
   onOpenMenu: () => void
 }
 
-function PlayerSeats({ room }: { room: RoomView }) {
+function PlayerSeats({ room, clockOffset }: { room: RoomView; clockOffset: number }) {
   return (
     <ul
       className={styles.seats}
@@ -63,18 +63,24 @@ function PlayerSeats({ room }: { room: RoomView }) {
               )}
             </div>
             <div className={styles.meta}>
-              <bdi className={styles.name}>{player.name}</bdi>
+              <span className={styles.nameRow}>
+                <bdi className={styles.name}>{player.name}</bdi>
+                {local ? <strong>You</strong> : active && <strong>Turn</strong>}
+              </span>
               <span className={styles.detail}>
-                {active && !local && <strong>Turn</strong>}
+                <PlayerTime
+                  player={player}
+                  turnStart={active ? room.game?.turnStartedAt : undefined}
+                  clockOffset={clockOffset}
+                />
                 {place && player.count === 0 ? (
                   'Finished'
                 ) : (
-                  <>
+                  <span className={styles.cardCount}>
                     <MiniCardsIcon size={12} />
                     {player.count}
-                  </>
+                  </span>
                 )}
-                {local && <strong>You</strong>}
               </span>
             </div>
           </li>
@@ -102,7 +108,7 @@ export function GameHeader({
         <span className={styles.wordmark}>ThodJod</span>
         <GameRuntime room={room} clockOffset={clockOffset} />
       </div>
-      <PlayerSeats room={room} />
+      <PlayerSeats room={room} clockOffset={clockOffset} />
       {active && room.players.length >= 6 && (
         <bdi aria-hidden="true" className={styles.narrowName}>
           {active.name}

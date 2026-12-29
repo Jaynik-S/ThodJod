@@ -118,10 +118,15 @@ const split = fixture('SPLIT'),
   crowd = fixture('CROWD', true)
 const finish = fixture('PLAYS', true)
 const palettes = fixture('HONEY', true)
+const clocks = fixture('TIMES', true)
+clocks.r.turnTotalsMs = { [clocks.r.host]: 65000 }
 const podium = fullTable()
 podium.r.code = 'FINAL'
 podium.r.gameStartedAt = Date.now() - 1968000
 podium.seats[2].seat.name = 'W'.repeat(24)
+podium.r.turnTotalsMs = Object.fromEntries(
+  podium.r.players.map(({ id }, i) => [id, (211 + 10 * i) * 1000]),
+)
 const lastGame = podium.r.game!
 for (const [i, seat] of podium.r.players.entries()) {
   lastGame.pile.push(...lastGame.hands[seat.id].splice([0, 0, 0, 2, 2, 4, 5, 6][i]))
@@ -230,6 +235,7 @@ test.beforeAll(async () => {
   await db.save(crowd.r)
   await db.save(finish.r)
   await db.save(palettes.r)
+  await db.save(clocks.r)
   await db.save(podium.r)
   await db.save(review.r)
   await db.save(shuffle.r)
@@ -305,6 +311,29 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   await guest.close()
 })
 
+test('untimed player totals survive refresh and freeze on handoff', async ({ browser }) => {
+  const page = await restore(browser, clocks)
+  const times = page.locator('header li time:visible')
+  await expect(times).toHaveCount(4)
+  const first = times.first()
+  const seconds = async () => Number((await first.getAttribute('datetime'))!.slice(2, -1))
+  const initial = await seconds()
+  expect(initial).toBeGreaterThanOrEqual(65)
+  await expect.poll(seconds).toBeGreaterThan(initial)
+  await expect(times.nth(1)).toHaveText('00:00')
+  await page.reload()
+  await expect(times).toHaveCount(4)
+  expect(await seconds()).toBeGreaterThan(initial)
+  await draw(page).click()
+  await expect(draw(page)).toBeDisabled()
+  const frozen = await seconds()
+  await expect(times.nth(1)).not.toHaveText('00:00')
+  expect(await seconds()).toBe(frozen)
+  await page.reload()
+  await expect(first).toHaveAttribute('datetime', `PT${frozen}S`)
+  await page.close()
+})
+
 test('eight-seat podium keeps tied players, board access and host rematch', async ({ browser }) => {
   const host = await restore(browser, podium)
   const guest = await restore(browser, podium, 1)
@@ -312,6 +341,10 @@ test('eight-seat podium keeps tied players, board access and host rematch', asyn
   await expect(results.locator('[data-avatar-player]')).toHaveCount(8)
   await expect(results.getByText('2 cards left')).toHaveCount(2)
   await expect(results.getByText('32:48')).toBeVisible()
+  const totals = results.locator('time[title="Total time used"]')
+  await expect(totals).toHaveCount(8)
+  await expect(totals.filter({ hasText: '03:31' })).toBeVisible()
+  await expect(totals.filter({ hasText: '04:41' })).toBeVisible()
   await expect(guest.getByRole('button', { name: 'Play again' })).toHaveCount(0)
   await results.getByRole('button', { name: 'View board' }).click()
   await host.getByRole('button', { name: 'Show final standings' }).click()
@@ -366,6 +399,8 @@ test('a full table keeps compact critters and the active player badge', async ({
   await checkSeats(guest, ids, longSeat.name)
   await checkSeats(host, ids, longSeat.name)
   await checkHudSizes(guest, longSeat.name)
+  await expect(guest.locator('header li time:visible')).toHaveCount(1)
+  await expect(guest.locator('header li[aria-current] time')).toBeInViewport({ ratio: 1 })
   await expect(guest.getByLabel('Game duration')).toHaveText(/^01:\d\d:\d\d$/)
   await guest.reload()
   await expect(guest.getByLabel('Game duration')).toHaveText(/^01:\d\d:\d\d$/)
