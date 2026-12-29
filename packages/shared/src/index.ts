@@ -140,6 +140,8 @@ export type RoomView = {
     connected: boolean
     count: number
     rank: number | null
+    /** Completed turns only. The active turn runs from game.turnStartedAt. */
+    timeUsedMs?: number
   }[]
   history: {
     at: number

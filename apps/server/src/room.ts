@@ -52,6 +52,7 @@ export type Room = {
   game: Game | null
   gameStartedAt?: number
   gameEndedAt?: number
+  turnTotalsMs?: Record<string, number>
   extensionsLeft?: Record<string, number>
   deadline: number | null
   history: RoomView['history']
@@ -159,6 +160,11 @@ function updateGame(
   const previous = r.game
   if (!previous) r.gameStartedAt = now
   if (!g.active) r.gameEndedAt = now
+  if (previous?.active && (!g.active || previous.turn !== g.turn)) {
+    const id = previous.active
+    const elapsed = Math.max(0, now - previous.startedAt)
+    r.turnTotalsMs = { ...r.turnTotalsMs, [id]: (r.turnTotalsMs?.[id] ?? 0) + elapsed }
+  }
   if (previous?.active && g.pile.length === previous.pile.length - 1) {
     const id = previous.active
     const draw = { turn: previous.turn, auto, hand: previous.hands[id], board: previous.turnStart }
@@ -260,6 +266,7 @@ export function execute(r: Room, actor: string, c: Command, now: number) {
       delete r.extensionsLeft
       delete r.gameStartedAt
       delete r.gameEndedAt
+      delete r.turnTotalsMs
       r.deadline = null
       r.history = []
       delete r.replayDraft
@@ -444,6 +451,7 @@ export function view(r: Room, me: string, now: number): RoomView {
       connected: offline === null,
       count: g?.hands[id]?.length ?? 0,
       rank: g?.placements.find((p) => p.id === id)?.rank ?? null,
+      timeUsedMs: r.turnTotalsMs?.[id] ?? 0,
     })),
     game: g && {
       board: g.board,
