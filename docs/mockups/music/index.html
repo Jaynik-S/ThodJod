@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThodJod · Music room</title>
+<style>
+  :root { --ink:#40231b; --muted:#765e50; --clay:#ad4126; --line:#e1d1bb; --paper:#fffaf1; }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:#f8efdf; font:14px/1.5 system-ui,sans-serif }
+  header { background:var(--ink); color:var(--paper); padding:18px 0 }
+  main, header div { width:min(1080px,92%); margin:auto }
+  header div,.brand,.tools,label,footer,.track-head,.group-name { display:flex; align-items:center; gap:10px }
+  header div,.track-head,footer { justify-content:space-between }
+  .brand { font:700 24px Georgia,serif; letter-spacing:-.8px }
+  .tools { gap:22px; font-size:13px }
+  input,button { cursor:pointer; accent-color:#eba65d; margin:0 }
+  input[type=range] { width:100px }
+  button { color:inherit; background:none; font:600 13px system-ui; border:1px solid var(--line); padding:7px 12px; border-radius:20px }
+  :focus-visible { outline:3px solid #ce7f36; outline-offset:3px }
+  #stop { color:#fff3dd; border-color:#ffffff55 }
+  #stop:hover { background:#ffffff14 }
+  h1,h2,h3 { margin:0; font-family:Georgia,serif; font-weight:500; line-height:1.12; letter-spacing:-.035em }
+  h1 { font-size:clamp(38px,5vw,54px); margin:38px 0 9px }
+  p { margin:0; color:var(--muted) }
+  section { margin:32px 0 40px }
+  h2 { font-size:27px }
+  .group-name { gap:16px; margin-bottom:14px }
+  .group-name:after { content:""; height:1px; flex:1; background:var(--line) }
+  .group-name small { font-size:12px; color:var(--muted) }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+  article { border:1px solid var(--line); border-radius:16px; padding:19px; background:var(--paper); box-shadow:0 3px 6px #40231b06 }
+  article.playing { border-color:var(--clay); box-shadow:0 0 0 1px var(--clay) }
+  .track-head { justify-content:flex-start; gap:14px }
+  h3 { font-size:23px }
+  small.code { display:block; color:var(--clay); font-weight:700; font-size:11px; letter-spacing:.12em; margin-bottom:4px }
+  .toggle { width:46px; height:46px; border-radius:50%; flex:none; background:var(--ink); color:var(--paper); border:0; display:grid; place-items:center }
+  .toggle:hover,.playing .toggle { background:var(--clay) }
+  .toggle svg { width:21px; fill:currentColor }
+  article p { margin:14px 0 10px; min-height:3em; font-size:13px }
+  .wave { position:relative; height:38px; display:flex; align-items:center; gap:2px; color:#cdbaa4 }
+  .wave i { flex:1; border-radius:3px; background:currentColor }
+  .wave i.heard { color:var(--clay) }
+  .wave input[type=range] { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
+  .wave:focus-within { outline:2px solid var(--clay); outline-offset:4px }
+  .timing { display:flex; justify-content:space-between; font:12px ui-monospace,monospace; color:var(--muted); margin:4px 0 13px }
+  footer { border-top:1px solid var(--line); padding-top:13px; gap:6px }
+  .repeat { display:flex; align-items:center; gap:6px }
+  .repeat[aria-pressed=true] { background:#f7e2ce; color:#903418; border-color:#dea582 }
+  footer button:hover { background:#f7eedf }
+  .seam { padding-inline:5px; border:0; color:var(--muted); font-size:12px }
+  #error { color:#912d15 }
+  @media(max-width:890px) { .grid { grid-template-columns:1fr } article p { min-height:0 } main { max-width:560px } }
+  @media(max-width:520px) { .tools { gap:10px } .tools label { font-size:0; gap:0 } input[type=range] { width:72px } .brand { font-size:20px; gap:6px } .group-name { flex-wrap:wrap; gap:8px } .group-name:after { display:none } }
+</style>
+</head>
+<body>
+<header><div>
+  <span class="brand"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true">
+    <path fill="#f9edda" d="M50 2 Q61 15 83 34 L62 34 41 49 41 34 17 34 Q39 15 50 2Z"/>
+    <path fill="#eba65d" d="M10 43H32V66L65 43H90C110 70 76 92 56 73Q57 87 68 97H32Q43 87 44 73C24 92 -10 70 10 43Z"/>
+  </svg>ThodJod</span>
+  <span class="tools"><label>Volume <input id="volume" type="range" min="0" max="100" value="65"></label><button id="stop">Stop all</button></span>
+</div></header>
+<main>
+  <h1>Music room</h1>
+  <p>Listen to one track at a time. Choose “Test loop” to hear the last four seconds roll into the start.</p>
+  <p id="error" role="alert"></p>
+  <section><div class="group-name"><h2>Lobby</h2><small>Loops by default</small></div><div class="grid" id="lobby"></div></section>
+  <section><div class="group-name"><h2>Final Standings</h2><small>Plays once by default</small></div><div class="grid" id="final"></div></section>
+</main>
+<template id="track">
+  <article>
+    <div class="track-head"><button class="toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+      <div><small class="code"></small><h3></h3></div>
+    </div>
+    <p></p>
+    <div class="wave"><input type="range" min="0" max="1" step="0.01" value="0"></div>
+    <div class="timing"><span>0:00</span><span>–:––</span></div>
+    <footer>
+      <button class="repeat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v1M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-1"/></svg>Loop</button>
+      <button class="seam">Test loop</button>
+    </footer>
+    <audio preload="metadata"></audio>
+  </article>
+</template>
+<script>
+const tracks = [
+  ['window-seat','Window Seat','Fingerpicked guitar and a soft bass pulse. Warm and unhurried.'],
+  ['slow-pour','Slow Pour','Brushed jazz, mellow piano and a little swing. A quiet café table.'],
+  ['still-water','Still Water','Long, soft strings over sparse piano. The most spacious of the three.'],
+  ['golden-hour','Golden Hour','A lilting piano phrase answered by cello. A gentle little victory.'],
+  ['one-more-hand','One More Hand','Soft brass and syncopated guitar. A relaxed toast to the table.'],
+  ['last-light','Last Light','Electric piano and clean guitar. A slow, reflective sign-off.']
+]
+const levels = [[86,87,73,81,79,80,55,90,82,83,95,80,80,85,67,77,98,87,93,79,80,80,78,66,78,90,79,87,93,65,95,66,81,100,90,97,87,81,82,82,68,61,89,77,86,94,65,94,73,76,87,96],[47,100,73,78,68,80,79,50,41,63,86,58,62,51,74,58,43,60,76,80,60,45,48,88,71,59,44,77,63,50,50,67,72,57,50,57,98,65,63,68,78,62,45,39,61,71,49,38,41,84,55,42],[87,84,79,62,67,59,87,67,53,55,60,59,80,70,55,47,42,35,32,83,65,51,54,81,92,100,75,56,58,59,56,59,83,87,60,54,60,58,68,79,58,55,46,37,33,81,60,56,62,79,99,96],[22,35,57,52,70,62,59,38,91,57,55,50,90,81,69,39,63,57,53,48,62,59,60,48,85,59,51,45,100,82,47,35,36,44,37,26,22,20,19,18,18,17,17,17,17,17,16,16,15,15,15,13],[66,58,37,70,52,65,63,42,69,51,78,100,79,60,91,94,65,49,82,81,64,80,56,73,85,48,87,73,54,74,89,78,65,47,83,57,60,64,48,39,38,36,34,32,29,26,22,20,18,15,13,11],[89,97,68,100,86,69,94,86,79,96,88,92,96,63,85,79,80,78,82,61,48,42,38,92,85,60,84,80,70,95,81,68,76,73,87,100,63,75,72,66,71,70,67,48,58,51,71,80,53,31,23,13]]
+const volume = document.querySelector('#volume')
+const error = document.querySelector('#error')
+const players = []
+const time = seconds => '0:' + String(Math.floor(seconds)).padStart(2,'0')
+for (const [index, [file, name, vibe]] of tracks.entries()) {
+  const lobby = index < 3
+  const card = document.querySelector('#track').content.firstElementChild.cloneNode(true)
+  const get = selector => card.querySelector(selector)
+  const audio = get('audio')
+  const toggle = get('.toggle')
+  const loop = get('.repeat')
+  const seek = get('.wave input')
+  get('.code').textContent = (lobby ? 'L' : 'F') + (index % 3 + 1)
+  get('h3').textContent = name
+  get('h3').id = file
+  card.setAttribute('aria-labelledby', file)
+  get('p').textContent = vibe
+  seek.setAttribute('aria-label','Seek ' + name)
+  loop.setAttribute('aria-label','Loop ' + name)
+  get('.seam').setAttribute('aria-label','Test loop for ' + name)
+  const bars = levels[index].map(value => {
+    const bar = document.createElement('i')
+    bar.style.height = value + '%'
+    get('.wave').append(bar)
+    return bar
+  })
+  function progress() {
+    seek.value = audio.currentTime
+    seek.setAttribute('aria-valuetext', time(audio.currentTime))
+    get('.timing span').textContent = time(audio.currentTime)
+    bars.forEach((bar,i) => bar.classList.toggle('heard', i < audio.currentTime / audio.duration * bars.length))
+  }
+  function state() {
+    card.classList.toggle('playing', !audio.paused)
+    toggle.setAttribute('aria-label', (audio.paused ? 'Play ' : 'Pause ') + name)
+    get('.toggle path').setAttribute('d', audio.paused ? 'M6 3L21 12 6 21Z' : 'M5 4H10V20H5ZM14 4H19V20H14Z')
+  }
+  function repeat(on) {
+    audio.loop = on
+    loop.setAttribute('aria-pressed', String(on))
+  }
+  async function play() {
+    error.textContent = ''
+    for (const other of players) if (other !== audio) other.pause()
+    try { await audio.play() } catch (e) {
+      if (e.name !== 'AbortError') error.textContent = 'Unable to play ' + name + '. Keep the MP3 files next to this page.'
+    }
+  }
+  audio.onloadedmetadata = () => {
+    seek.max = audio.duration
+    get('.timing span:last-child').textContent = time(Math.round(audio.duration))
+    get('.seam').disabled = false
+  }
+  audio.ontimeupdate = progress
+  audio.onplay = audio.onpause = state
+  audio.onended = () => { audio.currentTime = 0; state() }
+  audio.volume = volume.value / 100
+  audio.onerror = () => { error.textContent = 'Could not load ' + name + '. Keep the MP3 files next to this page.' }
+  audio.src = file + '.mp3'
+  players.push(audio)
+  toggle.onclick = () => audio.paused ? play() : audio.pause()
+  loop.onclick = () => repeat(!audio.loop)
+  get('.seam').disabled = true
+  get('.seam').onclick = () => { repeat(true); audio.currentTime = audio.duration - 4; play() }
+  seek.oninput = () => { audio.currentTime = seek.valueAsNumber; progress() }
+  repeat(lobby)
+  state()
+  document.querySelector(lobby ? '#lobby' : '#final').append(card)
+}
+volume.oninput = () => players.forEach(p => p.volume = volume.value / 100)
+document.querySelector('#stop').onclick = () => players.forEach(p => { p.pause(); p.currentTime = 0 })
+</script>
+</body>
+</html>
