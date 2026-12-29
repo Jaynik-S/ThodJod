@@ -60,10 +60,14 @@ export function Shell({
     return () => window.clearTimeout(timer)
   }, [location])
   const inGame = Boolean(room?.game)
+  const [lobbyCode, setLobbyCode] = useState<string>()
   useEffect(() => {
     setLocation(null)
     // The host can return the whole table to the lobby during a review.
-    if (!inGame) setDialog(null)
+    if (!inGame) {
+      setDialog(null)
+      setLobbyCode(room?.code)
+    }
   }, [room?.code, inGame])
   function locate(cards: number[], message: string) {
     setDialog(null)
@@ -220,6 +224,7 @@ export function Shell({
   return (
     <div className={styles.gameShell}>
       <GameHeader
+        recommendFullscreen={lobbyCode === room.code && !gameEnded}
         clockOffset={clockOffset}
         onReview={canReview && !gameEnded ? openReview : undefined}
         room={room}

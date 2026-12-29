@@ -11,6 +11,7 @@ import { ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
 type GameHeaderProps = {
+  recommendFullscreen: boolean
   onReview?: () => void
   room: RoomView
   clockOffset: number
@@ -92,6 +93,7 @@ function PlayerSeats({ room, clockOffset }: { room: RoomView; clockOffset: numbe
 }
 
 export function GameHeader({
+  recommendFullscreen,
   room,
   clockOffset,
   isHost,
@@ -133,7 +135,7 @@ export function GameHeader({
           <span>History</span>
         </button>
         <ThemePicker />
-        <FullscreenButton />
+        <FullscreenButton recommend={recommendFullscreen} />
         <SoundToggle />
         <button
           type="button"
