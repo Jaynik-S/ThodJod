@@ -13,7 +13,15 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import type { Action, RoomView } from '@thodjod/shared'
+import {
+  DEFAULT_HAND_SIZE,
+  MIN_HAND_SIZE,
+  TIME_EXTENSIONS,
+  TOTAL_CARDS,
+  maxHandSize,
+  type Action,
+  type RoomView,
+} from '@thodjod/shared'
 import { copyToClipboard, ordinal } from './utils'
 import styles from './Dialogs.module.css'
 
@@ -28,7 +36,7 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
       }}
     >
       <div
-        className={styles.modal}
+        className={`${styles.modal} ${styles.rulesModal}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="rules-dialog-title"
@@ -47,77 +55,177 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className={styles.body}>
-          <div className={styles.ruleGroup}>
-            <h3 className={styles.ruleHeading}>Setup</h3>
-            <ul className={styles.ruleList}>
-              <li>
-                Three decks serve <strong>2–8 players</strong>. The host chooses 3–30 cards each (16
-                by default), leaving at least one card in the draw pile.
-              </li>
-            </ul>
+        <div className={`${styles.body} ${styles.rulesBody}`}>
+          <div className={styles.goalBox}>
+            <p className={styles.goalText}>
+              Empty your hand first by building and rearranging valid sets on the table.
+            </p>
+            <div className={styles.factsRow}>
+              <span className={styles.factPill}>2–8 players</span>
+              <span className={styles.factPill}>3 decks ({TOTAL_CARDS} cards)</span>
+              <span className={styles.factPill}>
+                {DEFAULT_HAND_SIZE} cards each · host picks {MIN_HAND_SIZE}–{maxHandSize(2)}
+              </span>
+            </div>
           </div>
 
-          <div className={styles.ruleGroup}>
-            <h3 className={styles.ruleHeading}>Valid sets</h3>
-            <ul className={styles.ruleList}>
-              <li>
-                A <strong>same-rank set</strong> has 3 or 4 cards in{' '}
-                <strong>distinct suits</strong>.
-              </li>
-              <li>
-                A <strong>same-suit run</strong> has 3 or more consecutive cards. Ace can be low
-                (<strong>A-2-3</strong>) or high (<strong>Q-K-A</strong>), with <strong>no wrap-around</strong>.
-              </li>
-            </ul>
-          </div>
+          <section className={styles.ruleSection}>
+            <h3 className={styles.ruleSectionTitle}>Valid sets</h3>
+            <div className={styles.setsGrid}>
+              <div className={styles.setCard}>
+                <div className={styles.setHead}>
+                  <span className={styles.setName}>Same-rank set</span>
+                  <span className={styles.setBadge}>3–4 cards</span>
+                </div>
+                <div className={styles.chipsRow}>
+                  <span className={styles.ruleCardChip}>7♠</span>
+                  <span className={`${styles.ruleCardChip} ${styles.ruleCardChipRed}`}>7♥</span>
+                  <span className={styles.ruleCardChip}>7♣</span>
+                  <span className={styles.chipSep}>or +</span>
+                  <span className={`${styles.ruleCardChip} ${styles.ruleCardChipRed}`}>7♦</span>
+                </div>
+                <p className={styles.setDesc}>
+                  Matching rank, <strong>all different suits</strong>.
+                </p>
+              </div>
 
-          <div className={styles.ruleGroup}>
-            <h3 className={styles.ruleHeading}>On your turn</h3>
-            <ul className={styles.ruleList}>
-              <li>
-                Drag a card to move it and everything below it. You can also click a card, then
-                click an open spot or another stack. Use <strong>Undo</strong> to go back one move
-                or <strong>Reset turn</strong> to restore the starting board.
-              </li>
-              <li>
-                Your turn ends when you add <strong>one hand card</strong> to a stack, play{' '}
-                <strong>three hand cards</strong> together as a new set, or{' '}
-                <strong>draw one</strong>.
-              </li>
-              <li>
-                The <strong>entire board must be valid</strong> to play cards. Drawing keeps a
-                valid board or restores the starting board if any set is invalid.
-              </li>
-              <li>
-                With <strong>Grace</strong> on, you can keep playing at zero until the host skips
-                your turn. With Grace off, your turn ends at zero. Both trigger the same draw rule,
-                as does being disconnected for 60 seconds while others are online.
-              </li>
-              <li>
-                Rank and Suit keep new cards sorted until you drag a card to reorder your hand.
-                Select a play in History to find its cards on the table.
-              </li>
-            </ul>
-          </div>
+              <div className={styles.setCard}>
+                <div className={styles.setHead}>
+                  <span className={styles.setName}>Same-suit run</span>
+                  <span className={styles.setBadge}>3+ cards</span>
+                </div>
+                <div className={styles.chipsRow}>
+                  <span className={styles.ruleCardChip}>A♠</span>
+                  <span className={styles.ruleCardChip}>2♠</span>
+                  <span className={styles.ruleCardChip}>3♠</span>
+                  <span className={styles.chipSep}>or</span>
+                  <span className={`${styles.ruleCardChip} ${styles.ruleCardChipRed}`}>Q♥</span>
+                  <span className={`${styles.ruleCardChip} ${styles.ruleCardChipRed}`}>K♥</span>
+                  <span className={`${styles.ruleCardChip} ${styles.ruleCardChipRed}`}>A♥</span>
+                </div>
+                <p className={styles.setDesc}>
+                  Consecutive, same suit. Ace is low or high — no{' '}
+                  <span className={styles.noWrapTag}>K♦ A♦ 2♦</span>.
+                </p>
+              </div>
+            </div>
+          </section>
 
-          <div className={styles.ruleGroup}>
-            <h3 className={styles.ruleHeading}>Winning</h3>
-            <ul className={styles.ruleList}>
-              <li>
-                You earn your <strong>placement</strong> (1st, 2nd, 3rd…) the moment your hand is
-                empty.
-              </li>
-              <li>
-                Open <strong>Miss Review</strong> once you finish to replay draws where you or
-                another finisher could have played. Everyone’s review opens at game over.
-              </li>
-              <li>
-                If the draw deck runs out, remaining players are ranked by{' '}
-                <strong>fewest remaining cards</strong>.
-              </li>
-            </ul>
-          </div>
+          <section className={styles.ruleSection}>
+            <h3 className={styles.ruleSectionTitle}>On your turn</h3>
+            <p className={styles.turnLead}>
+              Rearrange table stacks freely, then end your turn one of 3 ways:
+            </p>
+            <div className={styles.turnGrid}>
+              <div className={styles.turnTile}>
+                <div className={styles.turnNum}>
+                  <span className={styles.turnDot}>1</span>
+                  <span>Add 1 card</span>
+                </div>
+                <p className={styles.turnCopy}>Add a card from your hand to any stack.</p>
+              </div>
+              <div className={styles.turnTile}>
+                <div className={styles.turnNum}>
+                  <span className={styles.turnDot}>2</span>
+                  <span>Play a new set</span>
+                </div>
+                <p className={styles.turnCopy}>Play 3 hand cards as a new set or run.</p>
+              </div>
+              <div className={styles.turnTile}>
+                <div className={styles.turnNum}>
+                  <span className={styles.turnDot}>3</span>
+                  <span>Draw 1 card</span>
+                </div>
+                <p className={styles.turnCopy}>Draw from the pile to end your turn.</p>
+              </div>
+            </div>
+            <p className={styles.validityNote}>
+              <strong>Valid board rule:</strong> Every stack must be valid to play. Drawing keeps
+              valid edits or resets.
+            </p>
+          </section>
+
+          <div className={styles.divider} />
+
+          <section className={styles.ruleSection}>
+            <h3 className={styles.ruleSectionTitle}>Controls &amp; tools</h3>
+            <dl className={styles.tipsList}>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Move stacks</dt>
+                <dd className={styles.tipBody}>
+                  Drag a card to move it with cards below, or click then place.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Multi-select</dt>
+                <dd className={styles.tipBody}>
+                  <strong>Right-click-drag</strong> (desktop) to move multiple stacks together.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Undo &amp; Reset</dt>
+                <dd className={styles.tipBody}>
+                  <strong>Undo</strong> steps back one move. <strong>Reset turn</strong> restores
+                  the starting board.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Hand sort</dt>
+                <dd className={styles.tipBody}>
+                  Sort by <strong>Rank</strong> or <strong>Suit</strong>, or drag cards to arrange
+                  manually.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>History</dt>
+                <dd className={styles.tipBody}>
+                  <strong>Locate</strong> plays, <strong>Replay</strong> turns, and see your own
+                  drawn cards privately.
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <div className={styles.divider} />
+
+          <section className={styles.ruleSection}>
+            <h3 className={styles.ruleSectionTitle}>Timers, winning &amp; review</h3>
+            <dl className={styles.tipsList}>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Turn timer</dt>
+                <dd className={styles.tipBody}>
+                  <strong>{TIME_EXTENSIONS} resets</strong> per game. At zero,{' '}
+                  <strong>Grace</strong> waits for a host skip; else auto-draw.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Disconnects</dt>
+                <dd className={styles.tipBody}>
+                  Offline for <strong>60s</strong> on your turn auto-draws while others are online.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Winning</dt>
+                <dd className={styles.tipBody}>
+                  Empty your hand to place (<strong>1st, 2nd, 3rd…</strong>), then spectate
+                  remaining hands.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Miss Review</dt>
+                <dd className={styles.tipBody}>
+                  Review missed plays once you finish, or at game over for everyone.
+                </dd>
+              </div>
+              <div className={styles.tipRow}>
+                <dt className={styles.tipLabel}>Game end</dt>
+                <dd className={styles.tipBody}>
+                  Empty pile or host early end ranks remaining players by{' '}
+                  <strong>fewest cards</strong>.
+                </dd>
+              </div>
+            </dl>
+          </section>
         </div>
 
         <div className={styles.modalFooter}>

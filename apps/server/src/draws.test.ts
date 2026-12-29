@@ -65,11 +65,20 @@ for (const path of ['draw', 'grace', 'auto', 'disconnect'] as const) {
         )
         const wire = view(room, host, 61000)
         expect(wire).not.toHaveProperty('draws')
+        expect(wire).not.toHaveProperty('drawnCards')
+        expect(JSON.stringify(wire)).not.toContain('"drawnCard"')
         expect(wire.history.filter((e) => e.text.includes('drew'))).toHaveLength(count ? 1 : 0)
         expect(wire.history.every((e) => !e.cards && !e.groups)).toBe(true)
         const drawEntry = wire.history.find((e) =>
           count ? e.text.includes('drew') : e.text.includes('The draw pile is empty'),
         )!
+        expect('drawnCard' in drawEntry).toBe(false)
+        const actorWire = view(room, actor, 61000)
+        const actorDrawEntry = actorWire.history.find((e) =>
+          count ? e.text.includes('drew') : e.text.includes('The draw pile is empty'),
+        )!
+        if (count > 0) expect(actorDrawEntry.drawnCard).toBe(g.pile[0])
+        else expect('drawnCard' in actorDrawEntry).toBe(false)
         expect(drawEntry.text.toLowerCase()).not.toContain('meld')
         if (isValid) {
           expect(room.replays?.[1]).toBeDefined()
