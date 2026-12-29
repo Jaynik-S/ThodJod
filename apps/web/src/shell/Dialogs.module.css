@@ -383,32 +383,263 @@
   font-size: 14px;
 }
 
-.ruleGroup {
+.rulesModal {
+  width: min(600px, 100%);
+}
+
+.rulesBody {
+  gap: 17px;
+}
+
+.goalBox {
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cream) 72%, var(--paper));
+  border: 1px solid var(--line-subtle);
   display: flex;
   flex-direction: column;
+  gap: 9px;
+}
+
+.goalText {
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.factsRow {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-.ruleHeading {
-  font-size: 14px;
+.factPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--paper);
+  border: 1px solid var(--line-subtle);
+}
+
+.ruleSection {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ruleSectionTitle {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-subtle);
+}
+
+.setsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.setCard {
+  padding: 12px 13px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--cream) 46%, var(--paper));
+  border: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.setName {
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink);
 }
 
-.ruleList {
-  margin: 0;
-  padding-left: 18px;
+.setBadge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chipsRow {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 14px;
-  line-height: 1.5;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chipSep {
+  font-size: 11.5px;
+  color: var(--ink-subtle);
+  margin: 0 3px;
+  font-style: italic;
+}
+
+.ruleCardChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 29px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line-subtle);
+  box-shadow: 0 1px 0 var(--line-subtle);
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.ruleCardChipRed {
+  color: var(--red);
+}
+
+.setDesc {
+  font-size: 12.5px;
+  line-height: 1.4;
   color: var(--ink-muted);
 }
 
-.ruleList strong {
+.setDesc strong {
   color: var(--ink);
   font-weight: 600;
+}
+
+.noWrapTag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--red);
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.turnLead {
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+.turnGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.turnTile {
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.turnNum {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.turnDot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  flex-shrink: 0;
+}
+
+.turnCopy {
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: var(--ink-muted);
+}
+
+.validityNote {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--gold) 11%, var(--paper));
+  border-left: 3px solid var(--gold);
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--ink-muted);
+}
+
+.validityNote strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tipsList {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tipRow {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+.tipLabel {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.tipBody {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.tipBody strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .setsGrid,
+  .turnGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .tipRow {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
 }
 
 .divider {
