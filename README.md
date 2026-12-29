@@ -14,9 +14,9 @@
 
 </div>
 
-https://github.com/user-attachments/assets/894ce5a7-b5fb-4e76-883e-8ff75a249721
+https://github.com/user-attachments/assets/18677b1a-3ef4-4251-8ab0-012485bb8a9e
 
-**ThodJod means breaking and joining.** On your turn, every stack on the shared table is yours to split and rearrange. In the clip above, Alex splits `7♥–9♥` off `3♥–9♥`, slides the exposed `6♥` onto `6♣ 6♦ 6♠`, and plays `2♥` above `3♥` to empty their hand and finish 1st—then opens **Miss Review** to replay an earlier turn where splitting two runs unlocked a legal play.
+**ThodJod means breaking and joining.** On your turn, every stack on the shared table is yours to split and rearrange. In the clip above, Alex opens a `4♠–6♠` run, then splits `7♥–9♥` off `3♥–9♥`, slides the exposed `6♥` onto `6♣ 6♦ 6♠`, and plays `2♥` above `3♥` to empty their hand and finish 1st—before opening **Miss Review** to replay an earlier turn where peeling `7♦` and `7♣` off two runs unlocked a legal `7♦ 7♣ 7♠` set.
 
 ## What makes ThodJod different
 
