@@ -739,6 +739,11 @@ test('two browsers create, join, draw privately, reload and switch turns', async
   await page.screenshot({ path: test.info().outputPath('lobby.png') })
   await start.click()
   await expect(page.getByText('Fullscreen recommended')).toBeVisible()
+  await expect(page.locator('#fullscreen-tip')).toHaveCSS('opacity', '1')
+  await expect(page.getByRole('button', { name: 'Enter fullscreen' })).toHaveCSS(
+    'transform',
+    'matrix(1.26, 0, 0, 1.26, 0, 0)',
+  )
   await page.screenshot({ path: test.info().outputPath('fullscreen-tip.png') })
   await page.getByLabel('Game duration').click()
   await expect(page.getByText('Fullscreen recommended')).toHaveCount(0)
