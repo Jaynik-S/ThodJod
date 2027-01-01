@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
   type PointerEvent,
   type RefObject,
 } from 'react'
@@ -44,27 +45,37 @@ export function useBoardSelection(
   // Never reuse an old selection with a fresh command version, even on the same turn.
   useLayoutEffect(clear, [clear, enabled, version])
   useLayoutEffect(() => {
+    const preventSelect = (e: Event) => {
+      if (gesture.current) e.preventDefault()
+    }
     window.addEventListener('blur', clear)
-    return () => window.removeEventListener('blur', clear)
+    document.addEventListener('selectstart', preventSelect)
+    return () => {
+      window.removeEventListener('blur', clear)
+      document.removeEventListener('selectstart', preventSelect)
+    }
   }, [clear])
 
   function start(e: PointerEvent<HTMLDivElement>) {
     if (!enabled || !boardRef.current || gesture.current) return
-    if (e.pointerType !== 'mouse' || (e.button !== 0 && e.button !== 2)) {
+    if (e.pointerType !== 'mouse') {
       clear()
       return
     }
-    let groups = null
-    if (e.button === 0) {
+    if (e.button !== 0) return
+
+    let groups: Group[] | null = null
+    if (e.shiftKey) {
+      clearCards()
+      setSelection(null)
+      window.getSelection()?.removeAllRanges()
+    } else {
       const id = (e.target as Element).closest<HTMLElement>('[data-group]')?.dataset.group
       if (id === undefined || !selection?.ids.has(Number(id))) {
         clear()
         return
       }
       groups = board.filter((group) => selection.ids.has(group.cards[0]))
-    } else {
-      clearCards()
-      setSelection(null)
     }
     // Capture on the scroll surface so a release cannot trigger a card click or suffix drag.
     e.stopPropagation()
@@ -122,6 +133,9 @@ export function useBoardSelection(
     selection,
     clear,
     handlers: {
+      onMouseDownCapture: (e: MouseEvent<HTMLDivElement>) => {
+        if (e.button === 0 && e.shiftKey) e.preventDefault()
+      },
       onPointerDownCapture: start,
       onPointerMove: (e: PointerEvent<HTMLDivElement>) => update(e),
       onPointerUp: (e: PointerEvent<HTMLDivElement>) => update(e, true),

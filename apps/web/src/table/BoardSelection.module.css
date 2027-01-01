@@ -8,8 +8,11 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
-.surface[data-selecting] {
-  cursor: crosshair;
+.surface[data-selecting],
+.surface[data-selecting] * {
+  cursor: crosshair !important;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .surface [data-stack-selected] {
