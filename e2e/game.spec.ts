@@ -333,13 +333,14 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   const trigger = host.getByRole('button', { name: 'Choose a theme' })
   await trigger.click()
   const picker = host.getByRole('dialog', { name: 'Choose a theme' })
-  await expect(picker.getByRole('radio')).toHaveCount(17)
+  await expect(picker.getByRole('radio')).toHaveCount(18)
   await expect(picker.getByRole('radio').last()).toBeInViewport({ ratio: 1 })
   for (const name of [
     'Honeycomb',
     'Sea Glass',
     'Olive Grove',
     'Rosewater',
+    'Peony',
     'Fig',
     'Flax',
     'Limoncello',

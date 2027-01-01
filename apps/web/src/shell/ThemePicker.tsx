@@ -23,12 +23,10 @@ const MINI_HAND_COUNT = 8
 function ThemeSwatch({
   theme,
   selected,
-  wide,
   onSelect,
 }: {
   theme: ThemePreview
   selected: boolean
-  wide?: boolean
   onSelect: (id: ThemeId) => void
 }) {
   return (
@@ -36,7 +34,7 @@ function ThemeSwatch({
       type="button"
       role="radio"
       aria-checked={selected}
-      className={`${styles.option} ${wide ? styles.optionWide : ''} ${selected ? styles.optionSelected : ''}`}
+      className={`${styles.option} ${selected ? styles.optionSelected : ''}`}
       onClick={() => onSelect(theme.id)}
       tabIndex={selected ? 0 : -1}
     >
@@ -106,7 +104,6 @@ export function ThemePicker() {
             <ThemeSwatch
               key={theme.id}
               theme={theme}
-              wide={theme.id === DEFAULT_THEME_ID}
               selected={theme.id === themeId}
               onSelect={selectTheme}
             />

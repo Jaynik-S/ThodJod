@@ -1,5 +1,13 @@
 # Operating ThodJod
 
+## Live Google Cloud releases
+
+Whenever asked to deploy ThodJod live to Google Cloud, update the displayed app version **before building the production image**.
+
+1. From the repository root, run `npm version patch --no-git-tag-version` unless a specific release version was requested. For an explicit version, replace `patch` with that version. Bump once per release. Reuse the same version for retries and the original image for rollbacks.
+2. Review and commit the root `package.json` and `package-lock.json` changes together. Build and deploy from that commit. The web app reads the root version at build time and adds the `v` prefix.
+3. After deployment, reload the live site and verify the new version in the lobby and the in-game menu or host controls. Include the verified version in the deployment report.
+
 ## Single-server deployment
 
 Use one instance with a persistent PostgreSQL database. Each process holds its rooms in memory, serializes work per room and advances deadlines. Multiple replicas and overlapping rolling restarts are unsupported. Stop the previous instance before starting its replacement.

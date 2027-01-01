@@ -42,7 +42,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe('themes', () => {
-  it('keeps Sandalwood as default with original 7 palettes followed by the 10 new palettes', () => {
+  it('keeps Sandalwood as default with Peony beside Rosewater across all 18 palettes', () => {
     expect(DEFAULT_THEME_ID).toBe('sandalwood')
     expect(THEMES.map((theme) => theme.id)).toEqual([
       'sandalwood',
@@ -50,6 +50,7 @@ describe('themes', () => {
       'sea-glass',
       'olive-grove',
       'rosewater',
+      'peony',
       'blue-hour',
       'fig',
       'flax',
@@ -64,7 +65,7 @@ describe('themes', () => {
       'graphite',
     ])
     expect(THEMES[0].id).toBe(DEFAULT_THEME_ID)
-    expect(new Set(THEMES.map((theme) => theme.id)).size).toBe(17)
+    expect(new Set(THEMES.map((theme) => theme.id)).size).toBe(18)
   })
 
   it('defines all required CSS tokens and dark overrides in global.css', () => {
@@ -126,6 +127,7 @@ describe('themes', () => {
   it('reads saved themes safely and falls back on missing, invalid, or blocked storage', () => {
     expect(readSavedTheme(null)).toBe('sandalwood')
     expect(readSavedTheme(memoryStorage())).toBe('sandalwood')
+    expect(readSavedTheme(memoryStorage({ [THEME_STORAGE_KEY]: 'peony' }))).toBe('peony')
     expect(readSavedTheme(memoryStorage({ [THEME_STORAGE_KEY]: 'fig' }))).toBe('fig')
     expect(readSavedTheme(memoryStorage({ [THEME_STORAGE_KEY]: 'blue-hour' }))).toBe('blue-hour')
     expect(readSavedTheme(memoryStorage({ [THEME_STORAGE_KEY]: 'flax' }))).toBe('flax')
@@ -165,6 +167,9 @@ describe('themes', () => {
     const root = { dataset: {} as DOMStringMap }
     expect(applyTheme('rosewater', root)).toBe('rosewater')
     expect(root.dataset.theme).toBe('rosewater')
+
+    expect(applyTheme('peony', root)).toBe('peony')
+    expect(root.dataset.theme).toBe('peony')
 
     expect(applyTheme('juniper', root)).toBe('juniper')
     expect(root.dataset.theme).toBe('juniper')

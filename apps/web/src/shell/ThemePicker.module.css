@@ -142,10 +142,6 @@
   background: transparent;
 }
 
-.optionWide {
-  grid-column: span 2;
-}
-
 .preview {
   display: flex;
   flex-direction: column;
@@ -317,14 +313,6 @@
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .optionWide {
-    grid-column: 1 / -1;
-  }
-
-  .optionWide .previewTable {
-    height: 36px;
-  }
 }
 
 @media (max-width: 380px) {
@@ -365,8 +353,7 @@
     row-gap: 6px;
   }
 
-  .previewTable,
-  .optionWide .previewTable {
+  .previewTable {
     height: 34px;
   }
 

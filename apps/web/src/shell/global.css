@@ -90,6 +90,24 @@
   --table-edge: #c1a09b;
 }
 
+[data-theme='peony'] {
+  --cream: #faeef3;
+  --hand-bg: var(--cream);
+  --ink: #3d2130;
+  --accent: #9e3363;
+  --paper: #fffafc;
+  --red: #b8283a;
+  --gold: #a97538;
+  --brand-gold: #f9c6d8;
+  --header-bg: #592c43;
+  --table-bg: #e4b8c8;
+  --surface-control: #fef5f9;
+  --surface-canvas: #d5a7b8;
+  --surface-canvas-deep: #be90a1;
+  --table-light: #ebc3d1;
+  --table-edge: #cfa1b2;
+}
+
 [data-theme='blue-hour'] {
   --cream: #e5e9ec;
   --ink: #212c3a;

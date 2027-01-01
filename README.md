@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/18677b1a-3ef4-4251-8ab0-012485bb8a9e
 | **Live shared draft** | Split any run or rearrange stacks while everyone watches the table update in real time. **Undo** (up to 40 edits) and **Reset turn** let you explore boldly without losing the board. |
 | **Miss Review** | Unlocks the moment your hand empties (and for everyone from **Final standings**). An on-demand HiGHS solver finds legal plays you drew past and animates the stacks rearranging before the card lands. |
 | **Turn History & Replay** | Filter the turn ledger by category, **Locate** the exact physical card played across all three decks, **Replay** past turns on the board, and see your own drawn cards privately. |
-| **Spectator hands & personal polish** | Choose from 17 table themes and five hand layouts, toggle synthesized Web Audio card cues, and track cumulative player stopwatches. Once you finish, browse remaining players’ hands via tabs. |
+| **Spectator hands & personal polish** | Choose from 18 table themes and five hand layouts, toggle synthesized Web Audio card cues, and track cumulative player stopwatches. Once you finish, browse remaining players’ hands via tabs. |
 
 ## How to play
 
