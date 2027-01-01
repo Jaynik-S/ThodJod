@@ -334,6 +334,7 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   await trigger.click()
   const picker = host.getByRole('dialog', { name: 'Choose a theme' })
   await expect(picker.getByRole('radio')).toHaveCount(17)
+  await expect(picker.getByRole('radio').last()).toBeInViewport({ ratio: 1 })
   for (const name of [
     'Honeycomb',
     'Sea Glass',
