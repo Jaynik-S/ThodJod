@@ -6,6 +6,7 @@ export const THEMES = [
   { id: 'sea-glass', name: 'Sea Glass' },
   { id: 'olive-grove', name: 'Olive Grove' },
   { id: 'rosewater', name: 'Rosewater' },
+  { id: 'peony', name: 'Peony' },
   { id: 'blue-hour', name: 'Blue Hour' },
   { id: 'fig', name: 'Fig' },
   { id: 'flax', name: 'Flax' },
