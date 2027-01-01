@@ -239,7 +239,7 @@
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--ink-subtle);
+  color: var(--ink-muted);
   pointer-events: none;
   user-select: none;
 }
