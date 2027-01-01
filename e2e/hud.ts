@@ -5,9 +5,12 @@ export async function checkFullscreen(page: Page) {
   const exit = page.getByRole('button', { name: 'Exit fullscreen' })
   await expect(
     page.locator('header button[aria-label="History"] + div button'),
+  ).toHaveAccessibleName('Choose a hand display')
+  await expect(
+    page.locator('header button[aria-label="History"] + div + div button'),
   ).toHaveAccessibleName('Choose a theme')
   await expect(
-    page.locator('header button[aria-label="History"] + div + button'),
+    page.locator('header button[aria-label="History"] + div + div + button'),
   ).toHaveAccessibleName('Enter fullscreen')
   await enter.click()
   await expect(exit).toBeVisible()

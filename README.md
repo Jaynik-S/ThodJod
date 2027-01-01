@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/18677b1a-3ef4-4251-8ab0-012485bb8a9e
 | **Live shared draft** | Split any run or rearrange stacks while everyone watches the table update in real time. **Undo** (up to 40 edits) and **Reset turn** let you explore boldly without losing the board. |
 | **Miss Review** | Unlocks the moment your hand empties (and for everyone from **Final standings**). An on-demand HiGHS solver finds legal plays you drew past and animates the stacks rearranging before the card lands. |
 | **Turn History & Replay** | Filter the turn ledger by category, **Locate** the exact physical card played across all three decks, **Replay** past turns on the board, and see your own drawn cards privately. |
-| **Spectator hands & personal polish** | Once finished, browse remaining players’ hands via tabs, pick from 7 personal table themes (`Sandalwood` through `Fig`), toggle synthesized Web Audio card cues, and track cumulative player stopwatches. |
+| **Spectator hands & personal polish** | Choose from 17 table themes and five hand layouts, toggle synthesized Web Audio card cues, and track cumulative player stopwatches. Once you finish, browse remaining players’ hands via tabs. |
 
 ## How to play
 
@@ -47,6 +47,8 @@ A **same-rank set** has three or four cards in different suits. A **same-suit ru
 | **Rearrange the table** | Drag a card and everything below it, or click the card and then its destination. Aim at the top edge to prepend or the bottom card to append. Right-drag to lasso and move multiple stacks together. |
 | **Change your mind** | **Undo** steps back through 40 edits. **Reset turn** restores the turn-start board. |
 | **Finish your turn** | Play one hand card onto a stack, lay a new trio, or **Draw 1**. Plays require a valid board; drawing keeps valid edits or restores the starting board if any stack is invalid. |
+
+**Hand display.** Use the cards button beside the theme palette to choose **Classic** (default), **Sidecar**, **Island**, **Index**, or **Fan**. Your browser remembers both preferences. Classic keeps sorting visible. In the other layouts, open the small sort button beside your cards.
 
 **Hand sorting & History.** **Suit** sorts `♦ → ♥ → ♣ → ♠`, and **Rank** breaks ties in that order—future draws follow the active sort, or drag sideways for manual order. **History** keeps opponents’ drawn cards private while showing yours alongside **Locate** and **Replay** controls.
 

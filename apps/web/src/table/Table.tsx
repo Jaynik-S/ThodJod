@@ -1,7 +1,7 @@
 import { PlayerAvatar } from '../shell/PlayerAvatar'
 import { isMeld, sortMeld } from '@thodjod/game-engine'
 import { rank, suit, type Action, type Group, type RoomView } from '@thodjod/shared'
-import { ArrowDownWideNarrow, ArrowUp, Check, Crown, Scissors, X } from 'lucide-react'
+import { ArrowUp, Check, Crown, Scissors, X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -9,10 +9,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { BoardCardBodyArt, HandCardFaceArt, SuitIcon } from './CardArt'
+import { computeCompactHandLayout } from './compactHandLayout'
+import type { HandDisplay } from './handDisplays'
 import {
   BOARD_WIDTH,
   CARD_HEIGHT,
@@ -44,10 +47,12 @@ import { SpectatorHands } from './SpectatorHands'
 import { HandSpotlight } from './HandSpotlight'
 import styles from './Table.module.css'
 import { TurnRail } from './TurnRail'
+import { HandSort } from './HandSort'
 import { useHand } from './useHand'
 import { useHandSpotlight } from './useHandSpotlight'
 import { useBoardSelection } from './useBoardSelection'
 import selectionStyles from './BoardSelection.module.css'
+import compactStyles from './CompactHand.module.css'
 import handStyles from './Hand.module.css'
 import historyStyles from '../shell/History.module.css'
 import { usePlayEffects } from './usePlayEffects'
@@ -61,6 +66,7 @@ export interface TableProps {
   clockOffset: number
   location: { cards: number[]; message: string } | null
   connected: boolean
+  handDisplay: HandDisplay
 }
 
 interface SelectedBoardState {
@@ -146,9 +152,32 @@ function CardsCountIcon() {
   )
 }
 
-export function Table({ room, send, pending, clockOffset, location, connected }: TableProps) {
+function IndexFace({ card }: { card: number }) {
+  return (
+    <span className={compactStyles.indexCardContent}>
+      <strong className={compactStyles.indexRank}>{rankLabel(rank(card))}</strong>
+      <SuitIcon suitKey={suitInfo(suit(card)).key} className={compactStyles.indexSuit} />
+    </span>
+  )
+}
+
+export function Table({
+  room,
+  send,
+  pending,
+  clockOffset,
+  location,
+  connected,
+  handDisplay,
+}: TableProps) {
   const located = location?.cards
   const game = room.game
+  const isCompact = handDisplay !== 'classic'
+  function handClass(name: string) {
+    return isCompact ? styles[name] + ' ' + compactStyles[name] : styles[name]
+  }
+  const isFloatingBackdrop =
+    !game?.spectatorHands && (handDisplay === 'island' || handDisplay === 'fan')
 
   const { orderedHand, sortMode, sortRank, sortSuit, reorder, drawnId } = useHand(game?.hand ?? [])
   const [selectedHand, setSelectedHand] = useState<number[]>([])
@@ -163,6 +192,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
     width: 1200,
     height: 148,
   })
+  const [railWidth, setRailWidth] = useState(1440)
 
   const boardViewportRef = useRef<HTMLDivElement | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
@@ -243,18 +273,33 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
 
   const boardScale = useMemo(() => computeBoardScale(boardViewportWidth), [boardViewportWidth])
   const logicalBoardHeight = useMemo(() => computeBoardLogicalHeight(board), [board])
+  const compactRailHeight = handStageSize.height + (handDisplay === 'island' ? 9 : 0)
+  const compactLayout = useMemo(
+    () =>
+      isCompact
+        ? computeCompactHandLayout(handDisplay, orderedHand.length, railWidth, compactRailHeight)
+        : null,
+    [isCompact, handDisplay, orderedHand.length, railWidth, compactRailHeight],
+  )
   const handLayout = useMemo(
-    () => computeHandLayout(orderedHand.length, handStageSize.width, handStageSize.height),
-    [orderedHand.length, handStageSize.width, handStageSize.height],
+    () =>
+      compactLayout ??
+      computeHandLayout(orderedHand.length, handStageSize.width, handStageSize.height),
+    [compactLayout, orderedHand.length, handStageSize.width, handStageSize.height],
   )
 
   const handWidth = handLayout.step * (orderedHand.length - 1) + handLayout.cardWidth
-  const handScrolls = orderedHand.length > 0 && handWidth > handStageSize.width + 1
+  const overlaps = isCompact && handLayout.step < handLayout.cardWidth
+  const handScrolls =
+    compactLayout !== null
+      ? compactLayout.scrollable
+      : orderedHand.length > 0 && handWidth > handStageSize.width + 1
 
-  // Observe board viewport width & hand stage dimensions
+  // Observe board viewport width, hand stage & hand rail dimensions
   useEffect(() => {
     const vp = boardViewportRef.current
     const hs = handStageRef.current
+    const hr = handRailRef.current
     if (typeof ResizeObserver === 'undefined') return
 
     const ro = new ResizeObserver((entries) => {
@@ -266,13 +311,16 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
             width: entry.contentRect.width,
             height: entry.contentRect.height,
           })
+        } else if (entry.target === hr) {
+          setRailWidth(entry.contentRect.width)
         }
       }
     })
     if (vp) ro.observe(vp)
     if (hs) ro.observe(hs)
+    if (hr && isCompact) ro.observe(hr)
     return () => ro.disconnect()
-  }, [])
+  }, [isCompact, !!game?.spectatorHands])
 
   useEffect(() => {
     if (drawnId === null) return
@@ -303,7 +351,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
     setClickHoverTarget(null)
   }, [game?.turn, game?.active])
 
-  // Escape key cancels active selection or drag
+  // Escape cancels active selection or drag
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -361,11 +409,10 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
         const oldLeft = prev.get(cardId)
         if (oldLeft !== undefined && Math.abs(oldLeft - left) > 2) {
           const el = handCardElsRef.current.get(cardId)
-          safeAnimate(
-            el,
-            [{ transform: `translateX(${oldLeft - left}px)` }, { transform: 'translateX(0px)' }],
-            { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-          )
+          safeAnimate(el, [{ translate: `${oldLeft - left}px 0` }, { translate: '0 0' }], {
+            duration: 180,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          })
         }
       }
     }
@@ -804,11 +851,24 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
   const isDraggingActive = Boolean(drag?.active || selection?.delta)
 
   return (
-    <div className={`${styles.root} ${isDraggingActive ? styles.rootDragging : ''}`}>
+    <div
+      className={[
+        styles.root,
+        isDraggingActive ? styles.rootDragging : '',
+        isFloatingBackdrop ? compactStyles.rootBackdrop : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {/* ========================================================
           Central Clay Table
           ======================================================== */}
-      <section className={styles.tableArea} aria-label="Game table">
+      <section
+        className={[styles.tableArea, isFloatingBackdrop ? compactStyles.tableAreaTransparent : '']
+          .filter(Boolean)
+          .join(' ')}
+        aria-label="Game table"
+      >
         <TurnRail
           room={room}
           send={send}
@@ -1022,46 +1082,64 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
         <SpectatorHands room={room} message={location?.message} />
       ) : (
         <section
-          className={`${styles.handRail} ${phase === 'spotlight' ? styles.handRailSpotlight : ''}`}
+          className={[
+            styles.handRail,
+            phase === 'spotlight' ? styles.handRailSpotlight : '',
+            isCompact ? compactStyles.rail : '',
+            isCompact ? compactStyles[handDisplay] : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          data-hand-display={handDisplay}
           data-turn-cue={isMyTurn ? phase : undefined}
+          style={
+            compactLayout
+              ? ({
+                  '--compact-gutter-left': `${compactLayout.gutterLeft}px`,
+                  '--compact-gutter-right': `${compactLayout.gutterRight}px`,
+                } as CSSProperties)
+              : undefined
+          }
           ref={handRailRef}
           aria-label="Your hand"
         >
           <HandSpotlight phase={phase} />
-          <div className={styles.handHeader}>
-            {/* Left: Local player avatar, name & card count */}
-            <div
-              className={styles.meBlock}
-              aria-current={game.active === room.me ? 'step' : undefined}
-            >
-              <div className={styles.avatar} aria-hidden="true">
-                {mePlayer && <PlayerAvatar player={mePlayer} />}
-                {mePlayer && mePlayer.id === room.host && (
-                  <span className={styles.hostCrown} title="Host">
-                    <Crown size={10} strokeWidth={2.4} />
-                  </span>
-                )}
-              </div>
-              <div className={styles.meText}>
-                <div className={styles.meName}>
-                  <span>{mePlayer?.name ?? 'You'}</span>
-                  <span className={styles.youTag}>(You)</span>
+          <div className={isCompact ? compactStyles.railHeader : styles.handHeader}>
+            {/* Left: Local player avatar, name & card count (classic only) */}
+            {!isCompact && (
+              <div
+                className={styles.meBlock}
+                aria-current={game.active === room.me ? 'step' : undefined}
+              >
+                <div className={styles.avatar} aria-hidden="true">
+                  {mePlayer && <PlayerAvatar player={mePlayer} />}
+                  {mePlayer && mePlayer.id === room.host && (
+                    <span className={styles.hostCrown} title="Host">
+                      <Crown size={10} strokeWidth={2.4} />
+                    </span>
+                  )}
                 </div>
-                <div className={styles.meMeta}>
-                  <CardsCountIcon />
-                  <span>
-                    {orderedHand.length} {orderedHand.length === 1 ? 'card' : 'cards'}
-                    {mePlayer?.rank !== null && mePlayer?.rank !== undefined
-                      ? ` · #${mePlayer.rank}`
-                      : ''}
-                  </span>
+                <div className={styles.meText}>
+                  <div className={styles.meName}>
+                    <span>{mePlayer?.name ?? 'You'}</span>
+                    <span className={styles.youTag}>(You)</span>
+                  </div>
+                  <div className={styles.meMeta}>
+                    <CardsCountIcon />
+                    <span>
+                      {orderedHand.length} {orderedHand.length === 1 ? 'card' : 'cards'}
+                      {mePlayer?.rank !== null && mePlayer?.rank !== undefined
+                        ? ` · #${mePlayer.rank}`
+                        : ''}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {location && (
               <span
-                className={styles.locateNotice}
+                className={handClass('locateNotice')}
                 data-busy={Boolean(activeSelectedHand.length || activeSelectedBoard || selection)}
                 role="status"
               >
@@ -1069,16 +1147,16 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
               </span>
             )}
 
-            {/* Center: Selection indicator & 3-card Play / Split off controls */}
-            <div className={styles.selectionBar} role="status" aria-live="polite">
+            {/* Center / Contextual: Selection indicator & 3-card Play / Split off controls */}
+            <div className={handClass('selectionBar')} role="status" aria-live="polite">
               {selection && selection.ids.size > 0 && (
-                <span className={styles.selText}>
+                <span className={handClass('selText')}>
                   <span>
                     {selection.ids.size} {selection.ids.size === 1 ? 'stack' : 'stacks'} selected
                   </span>
                   <button
                     type="button"
-                    className={styles.clearBtn}
+                    className={handClass('clearBtn')}
                     onClick={clearStacks}
                     aria-label="Clear stack selection"
                   >
@@ -1088,11 +1166,11 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
               )}
               {activeSelectedHand.length > 0 && (
                 <>
-                  <span className={styles.selText}>
+                  <span className={handClass('selText')}>
                     <span>{activeSelectedHand.length} selected</span>
                     <button
                       type="button"
-                      className={styles.clearBtn}
+                      className={handClass('clearBtn')}
                       onClick={clearSelection}
                       aria-label="Clear selection"
                       title="Clear selection"
@@ -1103,7 +1181,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                   {controls.showPlayMeld && (
                     <button
                       type="button"
-                      className={styles.playMeldBtn}
+                      className={handClass('playMeldBtn')}
                       onClick={handlePlayMeld}
                       disabled={!controls.canPlayMeld}
                     >
@@ -1116,13 +1194,13 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
 
               {activeSelectedHand.length === 0 && activeSelectedBoard && (
                 <>
-                  <span className={styles.selText}>
+                  <span className={handClass('selText')}>
                     <span>
                       {selectedBoardCount} {selectedBoardCount === 1 ? 'card' : 'cards'} picked
                     </span>
                     <button
                       type="button"
-                      className={styles.clearBtn}
+                      className={handClass('clearBtn')}
                       onClick={clearSelection}
                       aria-label="Cancel selection"
                       title="Cancel selection"
@@ -1133,7 +1211,7 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                   {activeSelectedBoard.cardIndex > 0 && (
                     <button
                       type="button"
-                      className={styles.splitActionBtn}
+                      className={handClass('splitActionBtn')}
                       onClick={handleSplitSelectedOff}
                     >
                       <Scissors size={13} strokeWidth={2.2} aria-hidden="true" />
@@ -1144,44 +1222,33 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
               )}
             </div>
 
-            {/* Right: Sort by Rank | Suit */}
-            <div className={styles.sortCluster}>
-              <span className={styles.sortLabel}>Sort by</span>
-              <div className={styles.sortGroup} role="group" aria-label="Sort hand">
-                <button
-                  type="button"
-                  className={[
-                    styles.sortBtn,
-                    sortMode === 'rank' ? handStyles.activeSort : '',
-                  ].join(' ')}
-                  aria-pressed={sortMode === 'rank'}
-                  onClick={sortRank}
-                >
-                  <ArrowDownWideNarrow size={14} strokeWidth={2} aria-hidden="true" />
-                  <span>Rank</span>
-                </button>
-                <button
-                  type="button"
-                  className={[
-                    styles.sortBtn,
-                    sortMode === 'suit' ? handStyles.activeSort : '',
-                  ].join(' ')}
-                  aria-pressed={sortMode === 'suit'}
-                  onClick={sortSuit}
-                >
-                  <span>Suit</span>
-                </button>
-              </div>
-            </div>
+            <HandSort
+              key={handDisplay}
+              display={handDisplay}
+              sortMode={sortMode}
+              sortRank={sortRank}
+              sortSuit={sortSuit}
+            />
           </div>
 
           {/* Hand Cards Stage */}
           <div
-            className={`${styles.handStage} ${handScrolls ? styles.handStageScrollable : ''}`}
+            className={[
+              styles.handStage,
+              isCompact ? compactStyles.stage : '',
+              overlaps ? compactStyles.overlap : '',
+              handScrolls
+                ? isCompact
+                  ? compactStyles.stageScrollable
+                  : styles.handStageScrollable
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             ref={handStageRef}
           >
             {orderedHand.length === 0 ? (
-              <div className={styles.handEmpty}>
+              <div className={handClass('handEmpty')}>
                 {mePlayer?.rank !== null && mePlayer?.rank !== undefined
                   ? `Finished #${mePlayer.rank}`
                   : 'No cards in hand'}
@@ -1192,8 +1259,19 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                 const isSelected = activeSelectedHand.includes(cardId)
                 const isGhostSource =
                   drag?.active === true && drag.kind === 'hand' && drag.cardId === cardId
-                const left = handLayout.startX + idx * handLayout.step
-
+                const pose = compactLayout?.cardPoses[idx]
+                const left = pose ? pose.left : handLayout.startX + idx * handLayout.step
+                const cardStyle: CSSProperties & { '--fan-angle'?: string } = {
+                  bottom: pose?.bottom,
+                  '--fan-angle': pose && handDisplay === 'fan' ? pose.angleDeg + 'deg' : undefined,
+                  width: handLayout.cardWidth,
+                  height: handLayout.cardHeight,
+                  left,
+                  zIndex:
+                    (isSelected && !overlaps) || drawnId === cardId
+                      ? orderedHand.length + idx + 1
+                      : idx + 1,
+                }
                 return (
                   <button
                     key={cardId}
@@ -1208,26 +1286,26 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                     aria-pressed={isSelected}
                     className={[
                       styles.handCard,
+                      isCompact ? compactStyles.handCard : '',
                       drawnId === cardId ? handStyles.drawn : '',
                       s.isRed ? styles.red : '',
                       isSelected ? styles.handCardSelected : '',
+                      isSelected && isCompact ? compactStyles.handCardSelected : '',
                       isGhostSource ? styles.handCardGhostSource : '',
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    style={{
-                      width: handLayout.cardWidth,
-                      height: handLayout.cardHeight,
-                      left,
-                      zIndex:
-                        isSelected || drawnId === cardId ? orderedHand.length + idx + 1 : idx + 1,
-                    }}
+                    style={cardStyle}
                     onPointerDown={(e) => handleHandCardPointerDown(e, cardId, idx)}
                     onClick={() => handleHandCardClick(cardId)}
                   >
-                    <HandCardFaceArt cardId={cardId} />
+                    {handDisplay === 'index' ? (
+                      <IndexFace card={cardId} />
+                    ) : (
+                      <HandCardFaceArt cardId={cardId} />
+                    )}
                     {isSelected && (
-                      <span className={styles.handCheckBadge} aria-hidden="true">
+                      <span className={handClass('handCheckBadge')} aria-hidden="true">
                         <Check size={13} strokeWidth={3} />
                       </span>
                     )}
@@ -1243,7 +1321,9 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                 style={{
                   position: 'absolute',
                   left: 0,
-                  width: handWidth + 2 * handLayout.startX,
+                  width: compactLayout
+                    ? compactLayout.contentWidth
+                    : handWidth + 2 * handLayout.startX,
                   height: 1,
                   pointerEvents: 'none',
                 }}
@@ -1259,6 +1339,9 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                   className={styles.handReorderBar}
                   style={{
                     height: handLayout.cardHeight - 8,
+                    bottom: compactLayout
+                      ? (compactLayout.cardPoses[drag.reorderIndex]?.bottom ?? 9)
+                      : undefined,
                     left:
                       drag.reorderIndex > drag.startIndex
                         ? handLayout.startX +
@@ -1342,10 +1425,25 @@ export function Table({ room, send, pending, clockOffset, location, connected }:
                 </div>
               ) : (
                 <div
-                  className={`${styles.floatingHandCard} ${suitInfo(suit(drag.cardId)).isRed ? styles.red : ''}`}
-                  style={{ width: drag.cardWidth, height: drag.cardHeight }}
+                  className={[
+                    styles.floatingHandCard,
+                    suitInfo(suit(drag.cardId)).isRed ? styles.red : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{
+                    width: drag.cardWidth,
+                    height:
+                      handDisplay === 'index' && drag.mode === 'play'
+                        ? (drag.cardWidth * CARD_HEIGHT) / CARD_WIDTH
+                        : drag.cardHeight,
+                  }}
                 >
-                  <HandCardFaceArt cardId={drag.cardId} />
+                  {handDisplay === 'index' && drag.mode === 'reorder' ? (
+                    <IndexFace card={drag.cardId} />
+                  ) : (
+                    <HandCardFaceArt cardId={drag.cardId} />
+                  )}
                 </div>
               )}
             </div>

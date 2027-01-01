@@ -327,6 +327,12 @@
   }
 }
 
+@media (max-width: 510px) {
+  .wordmark {
+    display: none;
+  }
+}
+
 @media (max-width: 440px) {
   .header:has(.narrowName) .active .nameRow {
     display: none;
@@ -342,10 +348,6 @@
     line-height: 1.2;
     overflow-wrap: anywhere;
     white-space: break-spaces;
-  }
-
-  .wordmark {
-    display: none;
   }
 
   .seats {
@@ -384,5 +386,25 @@
     margin-left: 0;
     padding-left: 6px;
     font-size: 13px;
+  }
+}
+
+/* Leave room for the full elapsed clock even with the extra Miss Review action. */
+@media (max-width: 400px) {
+  .toolbar > button,
+  .toolbar .fullscreen {
+    width: 30px;
+  }
+
+  .runtime > svg {
+    display: none;
+  }
+  .header:has([aria-label='Miss Review']) .brand > svg {
+    width: 0;
+  }
+
+  .header:has([aria-label='Miss Review']) .runtime {
+    padding: 0;
+    border: 0;
   }
 }

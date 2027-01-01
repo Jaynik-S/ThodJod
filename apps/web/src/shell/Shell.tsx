@@ -7,6 +7,7 @@ import { HowToPlayDialog, MenuDrawer, PlacementToast } from './Dialogs'
 import { HistoryDialog } from './HistoryDialog'
 import type { LoadReplay } from './HistoryReplay'
 import { Table } from '../table/Table'
+import { readHandDisplay, saveHandDisplay } from '../table/handDisplays'
 import { MissReview, type LoadReview } from './MissReview'
 import { EntryView } from './EntryView'
 import { GameHeader } from './GameHeader'
@@ -49,6 +50,7 @@ export function Shell({
   clockOffset: number
 }) {
   const [dialog, setDialog] = useState<ActiveDialog>(null)
+  const [handDisplay, setHandDisplay] = useState(readHandDisplay)
   const [peekingBoard, setPeekingBoard] = useState(false)
   const [placement, setPlacement] = useState<PlacementNotice | null>(null)
   useGameSounds(room, clockOffset, peekingBoard || dialog === 'review' || dialog === 'history')
@@ -224,6 +226,11 @@ export function Shell({
   return (
     <div className={styles.gameShell}>
       <GameHeader
+        handDisplay={handDisplay}
+        onHandDisplay={(display) => {
+          setHandDisplay(display)
+          saveHandDisplay(display)
+        }}
         recommendFullscreen={lobbyCode === room.code && !gameEnded}
         clockOffset={clockOffset}
         onReview={canReview && !gameEnded ? openReview : undefined}
@@ -262,6 +269,7 @@ export function Shell({
         )}
 
         <Table
+          handDisplay={handDisplay}
           room={room}
           connected={connected}
           send={send}

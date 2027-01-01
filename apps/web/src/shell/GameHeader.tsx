@@ -7,10 +7,14 @@ import { SoundToggle } from './SoundToggle'
 import { GameRuntime, PlayerTime } from './GameRuntime'
 import { PlayerAvatar } from './PlayerAvatar'
 import { ThemePicker } from './ThemePicker'
+import { HandDisplayPicker } from './HandDisplayPicker'
+import type { HandDisplay } from '../table/handDisplays'
 import { ordinal } from './utils'
 import styles from './GameHeader.module.css'
 
 type GameHeaderProps = {
+  handDisplay: HandDisplay
+  onHandDisplay: (display: HandDisplay) => void
   recommendFullscreen: boolean
   onReview?: () => void
   room: RoomView
@@ -93,6 +97,8 @@ function PlayerSeats({ room, clockOffset }: { room: RoomView; clockOffset: numbe
 }
 
 export function GameHeader({
+  handDisplay,
+  onHandDisplay,
   recommendFullscreen,
   room,
   clockOffset,
@@ -134,6 +140,7 @@ export function GameHeader({
           <History size={16} aria-hidden="true" />
           <span>History</span>
         </button>
+        <HandDisplayPicker value={handDisplay} onChange={onHandDisplay} />
         <ThemePicker />
         <FullscreenButton recommend={recommendFullscreen} />
         <SoundToggle />

@@ -1,0 +1,410 @@
+/* The table continues behind the floating tray and fan. */
+.rootBackdrop {
+  background: var(--table-gradient);
+  box-shadow:
+    inset 0 8px 18px #0002,
+    inset 0 -8px 18px #0002;
+}
+.tableAreaTransparent {
+  background: transparent;
+  box-shadow: none;
+}
+
+.rail[data-hand-display] {
+  --actions: 0px;
+  --depth: 122px;
+  --control-shadow: 0 3px 10px #0002, 0 0 0 1px var(--line-subtle);
+  height: calc(var(--depth) + var(--actions));
+  padding: 0;
+  display: block;
+  border: 0;
+  overflow: visible;
+}
+.railHeader {
+  display: contents;
+}
+.rail .stage {
+  position: absolute;
+  inset: var(--actions) var(--compact-gutter-right) 0 var(--compact-gutter-left);
+  margin: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  display: block;
+  scrollbar-width: thin;
+}
+.stageScrollable {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.stageScrollable .handCard {
+  touch-action: pan-x;
+}
+.overlap .handCheckBadge {
+  left: 14px;
+  right: auto;
+  width: 16px;
+  height: 16px;
+}
+.stage .handEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+}
+.rail .locateNotice[data-busy] {
+  top: auto;
+  bottom: calc(100% + 14px);
+  transform: translateX(-50%);
+  max-width: min(92vw, 480px);
+}
+.rail[data-turn-cue='spotlight'] .locateNotice[data-busy] {
+  bottom: calc(100% + 80px);
+}
+.rail[data-turn-cue='settled'] .locateNotice[data-busy] {
+  bottom: calc(100% + 52px);
+}
+
+.rail:is(.island, .index, .fan) {
+  --rail-bg: var(--header-bg);
+  --rail-ink: var(--cream);
+  --rail-muted: color-mix(in srgb, var(--cream) 76%, transparent);
+  --rail-accent: var(--brand-gold);
+  --rail-on-accent: var(--header-bg);
+  box-shadow: none;
+}
+.rail:is(.island, .fan) {
+  background: transparent;
+}
+.rail.island {
+  --depth: 120px;
+}
+.island .stage {
+  bottom: 9px;
+  border-radius: 19px;
+  background: var(--header-bg);
+  box-shadow:
+    0 6px 18px #0003,
+    0 0 0 1px var(--brand-gold);
+}
+
+.rail.fan {
+  --depth: 132px;
+}
+.fan .handCard {
+  rotate: var(--fan-angle);
+  box-shadow: 0 5px 11px #0003;
+}
+.rail .handCardSelected {
+  transform: translateY(-12px);
+}
+.rail .handCardSelected:hover {
+  transform: translateY(-13px);
+}
+
+.rail.index {
+  --depth: 84px;
+}
+.index .handCheckBadge {
+  width: 18px;
+  height: 18px;
+}
+.indexCardContent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.indexRank {
+  font:
+    700 clamp(20px, 36cqw, 28px)/1 Cambria,
+    var(--font-serif);
+  letter-spacing: -0.055em;
+}
+.indexSuit {
+  width: clamp(16px, 31cqw, 24px);
+  height: auto;
+  flex: none;
+}
+
+/* Keep turn actions in the opposite gutter from sorting. */
+.selectionBar:empty {
+  display: none;
+}
+.selectionBar:not(:empty) {
+  position: absolute;
+  left: calc(var(--compact-gutter-left) / 2);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  gap: 7px;
+  z-index: 40;
+  max-width: calc(var(--compact-gutter-left) - 8px);
+}
+.selectionBar .selText {
+  color: var(--rail-ink);
+  font-size: 13px;
+  gap: 5px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+.selectionBar .clearBtn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.selectionBar :is(.playMeldBtn, .splitActionBtn) {
+  border-radius: 99px;
+  justify-content: center;
+  min-width: 84px;
+  padding-inline: 12px;
+}
+:is(.island, .fan) .selectionBar:not(:empty) {
+  padding: 8px 10px;
+  background: var(--header-bg);
+  border-radius: 18px;
+  box-shadow: var(--control-shadow);
+}
+.index .selectionBar:not(:empty) {
+  left: auto;
+  right: calc(var(--compact-gutter-right) / 2);
+  transform: translate(50%, -50%);
+  gap: 4px;
+}
+
+/* Anchor menus to the rail so they can clear any raised cards. */
+.sortAnchor {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--compact-gutter-right);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  pointer-events: none;
+}
+.index .sortAnchor {
+  left: 0;
+  right: auto;
+  width: var(--compact-gutter-left);
+}
+.sortTrigger,
+.sortMenu,
+.sortOption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.sortTrigger,
+.sortMenu {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--control-shadow);
+}
+.sortTrigger {
+  width: 86px;
+  height: 38px;
+}
+.sortTriggerIcon,
+.sortOptionIcon,
+.sortOptionSuit {
+  width: 17px;
+  height: 17px;
+}
+.sortOptionSuit {
+  color: var(--accent);
+}
+.sortAnchor button:focus-visible {
+  outline-color: var(--rail-accent);
+}
+.sortMenu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 16px;
+  gap: 0;
+  padding: 5px;
+  box-shadow: var(--shadow-soft);
+}
+.sortMenu::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  right: calc(var(--compact-gutter-right) / 2 - 23px);
+  width: 14px;
+  height: 14px;
+  background: var(--paper);
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.sortOption {
+  position: relative;
+  z-index: 1;
+  padding: 0 14px;
+  height: 36px;
+}
+.sortOption:hover {
+  background: var(--cream-hover);
+}
+.sortTrigger:hover {
+  filter: brightness(0.96);
+}
+.sortTriggerOpen,
+.sortMenu .sortOptionActive {
+  color: var(--paper);
+  background: var(--accent);
+}
+.sortOptionActive .sortOptionSuit {
+  color: inherit;
+}
+:is(.island, .fan) .sortTrigger {
+  width: 46px;
+  height: 46px;
+  background: var(--header-bg);
+  color: var(--cream);
+  border: 1px solid var(--rail-border);
+}
+:is(.island, .fan) .sortTriggerIcon {
+  width: 21px;
+  height: 21px;
+}
+.index .sortTrigger {
+  background: color-mix(in srgb, var(--cream) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cream) 24%, transparent);
+  color: var(--cream);
+}
+:is(.index, .island, .fan) .sortTriggerOpen {
+  color: var(--header-bg);
+  background: var(--brand-gold);
+}
+.index .sortMenu {
+  left: 16px;
+  right: auto;
+  border-radius: 14px;
+}
+.index .sortMenu::after {
+  left: calc(var(--compact-gutter-left) / 2 - 23px);
+}
+.island .sortMenu {
+  inset: auto auto calc(50% + 38px);
+  flex-direction: column;
+  width: 108px;
+  border-radius: 16px;
+}
+.island .sortMenu::after {
+  right: 47px;
+}
+.island .sortOption {
+  width: 100%;
+  border-radius: 12px;
+}
+.fan .sortMenu {
+  background: none;
+  box-shadow: none;
+  gap: 8px;
+  padding: 0;
+}
+.fan .sortMenu::after {
+  display: none;
+}
+.fan .sortOption {
+  box-shadow: var(--control-shadow);
+  height: 40px;
+}
+.fan .sortOption:not(:hover, :active, .sortOptionActive) {
+  background: var(--paper);
+}
+.fan .sortOption:first-child {
+  transform: translateY(-14px);
+}
+
+@media (max-width: 699px), (max-height: 500px) {
+  .rail.sidecar {
+    --depth: 106px;
+  }
+  .rail.island {
+    --depth: 110px;
+  }
+  .rail.index {
+    --depth: 76px;
+  }
+  .rail.fan {
+    --depth: 112px;
+  }
+}
+@media (max-width: 699px) {
+  .rail:has(.selectionBar:not(:empty)) {
+    --actions: 44px;
+  }
+  .rail .selectionBar:not(:empty) {
+    left: 50%;
+    right: auto;
+    top: 2px;
+    transform: translateX(-50%);
+    flex-direction: row;
+    justify-content: center;
+    height: 38px;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    padding: 4px 10px;
+    background: var(--header-bg);
+    border-radius: 22px;
+    box-shadow: var(--control-shadow);
+  }
+  .selectionBar .selText {
+    color: var(--cream);
+  }
+  .selectionBar :is(.playMeldBtn, .splitActionBtn) {
+    height: 29px;
+  }
+  .rail .sortTrigger {
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+  }
+  .sortTriggerLabel {
+    display: none;
+  }
+  .sortAnchor {
+    top: var(--actions);
+  }
+  .rail .sortMenu {
+    inset: auto 8px calc(100% + var(--actions) + 72px) auto;
+    width: auto;
+    flex-direction: row;
+    border-radius: 28px;
+    padding: 4px;
+    gap: 0;
+    box-shadow: var(--shadow-soft);
+    background: var(--paper);
+  }
+  .rail.index .sortMenu {
+    left: 8px;
+    right: auto;
+  }
+  .rail .sortMenu::after {
+    display: none;
+  }
+  .rail .sortOption:first-child {
+    transform: none;
+  }
+  .rail .sortOption {
+    box-shadow: none;
+    width: auto;
+    height: 34px;
+  }
+  .rail[data-turn-cue='spotlight'] .locateNotice[data-busy] {
+    bottom: calc(100% + 56px);
+  }
+}

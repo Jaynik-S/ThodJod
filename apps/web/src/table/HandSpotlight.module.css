@@ -205,7 +205,7 @@
 /* In short landscape windows preserve the board by docking the cue
    alongside the hand controls instead of over the scrollable stacks. */
 @media (max-height: 500px) and (min-width: 540px) {
-  .anchor {
+  [data-hand-display='classic'] .anchor {
     bottom: auto;
     top: 8px;
   }
@@ -229,5 +229,52 @@
   }
   .tabText {
     font-size: 15px;
+  }
+}
+
+[data-hand-display]:not([data-hand-display='classic']) .tab {
+  margin-bottom: 2px;
+}
+
+[data-hand-display='fan'] .anchor {
+  bottom: calc(100% + 20px);
+}
+
+[data-hand-display='fan'] .crest {
+  height: 48px;
+  padding: 0;
+}
+
+[data-hand-display='fan'] .crestText {
+  font-size: clamp(18px, 2vw, 27px);
+}
+
+[data-hand-display='fan'] .crestSvg {
+  display: none;
+}
+
+[data-hand-display='fan'] .crestContent {
+  background: var(--header-bg);
+  border: 1px solid var(--brand-gold);
+  padding: 8px 18px;
+  border-radius: 32px;
+}
+
+@media (max-width: 900px) {
+  [data-hand-display]:not([data-hand-display='classic']) .crest {
+    width: 268px;
+    height: 40px;
+  }
+  [data-hand-display]:not([data-hand-display='classic']) .crestText {
+    font-size: 19px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 540px) {
+  [data-hand-display]:not([data-hand-display='classic']) .crestContent {
+    background: var(--header-bg);
+    border: 1px solid var(--brand-gold);
+    padding: 4px 14px;
+    border-radius: 32px;
   }
 }
