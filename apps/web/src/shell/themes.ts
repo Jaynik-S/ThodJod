@@ -8,6 +8,16 @@ export const THEMES = [
   { id: 'rosewater', name: 'Rosewater' },
   { id: 'blue-hour', name: 'Blue Hour' },
   { id: 'fig', name: 'Fig' },
+  { id: 'flax', name: 'Flax' },
+  { id: 'limoncello', name: 'Limoncello' },
+  { id: 'celadon', name: 'Celadon' },
+  { id: 'iris', name: 'Iris' },
+  { id: 'persimmon', name: 'Persimmon' },
+  { id: 'fjord', name: 'Fjord' },
+  { id: 'redwood', name: 'Redwood' },
+  { id: 'juniper', name: 'Juniper' },
+  { id: 'nocturne', name: 'Nocturne' },
+  { id: 'graphite', name: 'Graphite' },
 ] as const
 
 export type ThemePreview = (typeof THEMES)[number]

@@ -126,6 +126,186 @@
   --table-edge: #53404e;
 }
 
+[data-theme='flax'] {
+  --cream: #f4f1e9;
+  --hand-bg: var(--cream);
+  --ink: #1d3236;
+  --accent: #206258;
+  --paper: #fffef9;
+  --red: #a53137;
+  --gold: #99702e;
+  --brand-gold: #a8d3be;
+  --header-bg: #263d41;
+  --table-bg: #dbd6c9;
+  --surface-control: #fffef9;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 11%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 10%);
+}
+
+[data-theme='limoncello'] {
+  --cream: #fbf6dc;
+  --hand-bg: var(--cream);
+  --ink: #232b46;
+  --accent: #414c90;
+  --paper: #fffdf6;
+  --red: #b33233;
+  --gold: #946023;
+  --brand-gold: #ffda82;
+  --header-bg: #303658;
+  --table-bg: #e5d78f;
+  --surface-control: #fffdf6;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 11%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 10%);
+}
+
+[data-theme='celadon'] {
+  --cream: #e6f3e8;
+  --hand-bg: var(--cream);
+  --ink: #18352f;
+  --accent: #1c6357;
+  --paper: #fefff8;
+  --red: #ad303b;
+  --gold: #926327;
+  --brand-gold: #ffce98;
+  --header-bg: #214842;
+  --table-bg: #b6d6c0;
+  --surface-control: #fefff8;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 11%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 10%);
+}
+
+[data-theme='iris'] {
+  --cream: #f0edf9;
+  --hand-bg: var(--cream);
+  --ink: #30274d;
+  --accent: #5b458e;
+  --paper: #fefcff;
+  --red: #b32a4d;
+  --gold: #996438;
+  --brand-gold: #ddd0ff;
+  --header-bg: #403b63;
+  --table-bg: #bfbadf;
+  --surface-control: #fefcff;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 11%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 10%);
+}
+
+[data-theme='persimmon'] {
+  --cream: #fce8d7;
+  --hand-bg: var(--cream);
+  --ink: #35252a;
+  --accent: #97351d;
+  --paper: #fff9ee;
+  --red: #ad2b26;
+  --gold: #975a27;
+  --brand-gold: #ffc490;
+  --header-bg: #502b34;
+  --table-bg: #dc9271;
+  --surface-control: #fff9ee;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 11%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 10%);
+}
+
+[data-theme='fjord'] {
+  --cream: #e5edf8;
+  --hand-bg: var(--cream);
+  --ink: #15263c;
+  --accent: #244e84;
+  --paper: #f9fcff;
+  --red: #ac3038;
+  --gold: #91662a;
+  --brand-gold: #ffdb9a;
+  --header-bg: #1a3455;
+  --table-bg: #859fc2;
+  --surface-control: #f9fcff;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 11%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 10%);
+}
+
+[data-theme='redwood'] {
+  --cream: #f4efea;
+  --ink: #351d20;
+  --accent: #953729;
+  --paper: #fff5e6;
+  --red: #a3282e;
+  --gold: #996322;
+  --brand-gold: #f3c28a;
+  --header-bg: #3a1e21;
+  --table-bg: #844b41;
+  --hand-bg: #4d2828;
+  --surface-control: #fff5e6;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 9%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 15%);
+}
+
+[data-theme='juniper'] {
+  --cream: #f4efea;
+  --ink: #192f30;
+  --accent: #225f56;
+  --paper: #f8f7ef;
+  --red: #ac3035;
+  --gold: #956728;
+  --brand-gold: #afdfcb;
+  --header-bg: #172f30;
+  --table-bg: #39615e;
+  --hand-bg: #22413f;
+  --surface-control: #f8f7ef;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 9%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 15%);
+}
+
+[data-theme='nocturne'] {
+  --cream: #f4efea;
+  --ink: #27233e;
+  --accent: #584393;
+  --paper: #f8f6fa;
+  --red: #a52e44;
+  --gold: #94612e;
+  --brand-gold: #d5c4fc;
+  --header-bg: #222039;
+  --table-bg: #484873;
+  --hand-bg: #302e50;
+  --surface-control: #f8f6fa;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 9%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 15%);
+}
+
+[data-theme='graphite'] {
+  --cream: #f4efea;
+  --ink: #242326;
+  --accent: #824222;
+  --paper: #f7f4ee;
+  --red: #ae312b;
+  --gold: #95602d;
+  --brand-gold: #edba94;
+  --header-bg: #242628;
+  --table-bg: #535456;
+  --hand-bg: #303234;
+  --surface-control: #f7f4ee;
+  --surface-canvas: color-mix(in srgb, var(--table-bg), black 6%);
+  --surface-canvas-deep: color-mix(in srgb, var(--table-bg), black 15%);
+  --table-light: color-mix(in srgb, var(--table-bg), white 9%);
+  --table-edge: color-mix(in srgb, var(--table-bg), black 15%);
+}
+
 :root,
 [data-theme] {
   --clay: var(--table-bg);
@@ -161,7 +341,11 @@
 }
 
 [data-theme='blue-hour'],
-[data-theme='fig'] {
+[data-theme='fig'],
+[data-theme='redwood'],
+[data-theme='juniper'],
+[data-theme='nocturne'],
+[data-theme='graphite'] {
   --table-ink: var(--paper);
   --table-chip-bg: color-mix(in srgb, var(--ink) 24%, transparent);
   --table-chip-hover: color-mix(in srgb, var(--ink) 40%, transparent);

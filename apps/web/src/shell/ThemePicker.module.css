@@ -37,10 +37,12 @@
   top: calc(100% + 5px);
   right: clamp(10px, 1.6vw, 28px);
   z-index: 36;
-  width: min(396px, calc(100vw - 16px));
-  max-height: min(640px, calc(100dvh - 100% - 14px));
-  overflow-y: auto;
-  padding: 16px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  width: min(468px, calc(100vw - 16px));
+  max-height: min(600px, calc(100dvh - 100% - 14px));
+  overflow: hidden;
+  padding: 14px 10px 10px 14px;
   border-radius: 16px;
   background: var(--paper);
   color: var(--ink);
@@ -51,22 +53,28 @@
   user-select: none;
 }
 
+.popover [role='radio'] {
+  scroll-margin-block: 4px;
+}
+
 .popover :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+  padding-right: 4px;
 }
 
 .title {
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -74,8 +82,8 @@
 }
 
 .subtitle {
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: 2px;
+  font-size: 12.5px;
   line-height: 1.35;
   color: var(--ink-muted);
 }
@@ -102,16 +110,24 @@
 }
 
 .grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 3px 6px 4px 3px;
+  margin-left: -3px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .wrap .option {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   height: auto;
   padding: 0;
@@ -127,14 +143,14 @@
 }
 
 .optionWide {
-  grid-column: 1 / -1;
+  grid-column: span 2;
 }
 
 .preview {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1.5px solid var(--line-subtle);
   background: var(--table-bg);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
@@ -159,7 +175,7 @@
 
 .previewHeader {
   display: block;
-  height: 11px;
+  height: 8px;
   background: var(--header-bg);
 }
 
@@ -167,8 +183,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 52px;
-  padding: 6px;
+  height: 40px;
+  padding: 4px;
   background: radial-gradient(
     ellipse 85% 80% at 50% 45%,
     var(--table-light) 0%,
@@ -176,14 +192,10 @@
   );
 }
 
-.optionWide .previewTable {
-  height: 44px;
-}
-
 .miniCards {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .miniCard {
@@ -191,9 +203,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 33px;
-  border-radius: 3.5px;
+  width: 21px;
+  height: 28px;
+  border-radius: 3px;
   background: var(--paper);
   color: var(--ink);
   box-shadow:
@@ -209,20 +221,20 @@
 }
 
 .miniRank {
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .miniSuit {
   margin-top: 1px;
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .previewHand {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 15px;
-  padding: 0 8px;
+  height: 12px;
+  padding: 0 6px;
   background: var(--hand-bg);
   border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
@@ -230,14 +242,14 @@
 .miniHand {
   display: inline-flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2.5px;
 }
 
 .miniHandCard {
   display: block;
-  width: 11px;
-  height: 10px;
-  border-radius: 2px 2px 0 0;
+  width: 9px;
+  height: 8px;
+  border-radius: 1.5px 1.5px 0 0;
   background: var(--paper);
   box-shadow: 0 -0.5px 1.5px rgba(0, 0, 0, 0.16);
 }
@@ -246,20 +258,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  min-height: 20px;
+  gap: 4px;
+  min-height: 18px;
   padding: 0 2px;
 }
 
 .optionLabel {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
 .optionName {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--ink);
@@ -273,7 +285,7 @@
 }
 
 .defaultTag {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--ink-muted);
 }
@@ -282,8 +294,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--paper);
@@ -293,54 +305,77 @@
   .popover {
     left: auto;
     right: 8px;
+    padding: 12px 8px 10px 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .popover {
     width: min(396px, calc(100vw - 16px));
-    padding: 14px 12px 14px;
   }
 
   .grid {
-    gap: 10px 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .previewTable {
-    height: 46px;
+  .optionWide {
+    grid-column: 1 / -1;
   }
 
   .optionWide .previewTable {
-    height: 40px;
+    height: 36px;
   }
+}
 
-  .miniHandCard {
-    width: 9px;
+@media (max-width: 380px) {
+  .trigger {
+    width: 30px;
   }
 }
 
 @media (max-width: 340px) {
   .title {
-    font-size: 19px;
+    font-size: 18px;
   }
 
   .optionName {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .miniCard {
-    width: 22px;
-    height: 30px;
+    width: 19px;
+    height: 26px;
+  }
+
+  .miniHandCard {
+    width: 8px;
   }
 }
 
 @media (max-height: 600px) and (max-width: 720px) {
   .head {
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
+
+  .title {
+    font-size: 18px;
+  }
+
   .grid {
     row-gap: 6px;
   }
+
   .previewTable,
   .optionWide .previewTable {
-    height: 36px;
+    height: 34px;
   }
+
   .previewHeader {
-    height: 8px;
+    height: 7px;
+  }
+
+  .miniCard {
+    width: 19px;
+    height: 26px;
   }
 }

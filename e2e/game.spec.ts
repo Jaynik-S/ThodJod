@@ -264,8 +264,25 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   const trigger = host.getByRole('button', { name: 'Choose a theme' })
   await trigger.click()
   const picker = host.getByRole('dialog', { name: 'Choose a theme' })
-  await expect(picker.getByRole('radio')).toHaveCount(7)
-  for (const name of ['Honeycomb', 'Sea Glass', 'Olive Grove', 'Rosewater', 'Fig', 'Blue Hour']) {
+  await expect(picker.getByRole('radio')).toHaveCount(17)
+  for (const name of [
+    'Honeycomb',
+    'Sea Glass',
+    'Olive Grove',
+    'Rosewater',
+    'Fig',
+    'Flax',
+    'Limoncello',
+    'Celadon',
+    'Iris',
+    'Persimmon',
+    'Fjord',
+    'Redwood',
+    'Juniper',
+    'Nocturne',
+    'Graphite',
+    'Blue Hour',
+  ]) {
     const option = picker.getByRole('radio', { name })
     await option.click()
     await expect(option).toBeChecked()
@@ -286,6 +303,12 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   await host.setViewportSize({ width: 320, height: 568 })
   await trigger.click()
   await expect(picker).toBeInViewport({ ratio: 1 })
+  await picker.getByRole('radio', { name: 'Graphite' }).click()
+  await host.keyboard.press('Escape')
+  await trigger.click()
+  await expect(picker.getByRole('radio', { name: 'Graphite' })).toBeInViewport({ ratio: 1 })
+  await host.keyboard.press('ArrowRight')
+  await expect(picker.getByRole('radio', { name: /Sandalwood/ })).toBeChecked()
   await picker.getByRole('radio', { name: 'Fig' }).click()
   await expect(picker.getByRole('heading')).toBeInViewport({ ratio: 1 })
   await host.screenshot({ path: test.info().outputPath('picker-mobile.png') })
