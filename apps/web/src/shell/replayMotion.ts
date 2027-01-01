@@ -37,20 +37,23 @@ export function replayMotion(
   scale: number,
 ) {
   const { board, cards } = step
-  const start = position(previous, cards[0])
-  const end = position(board, cards[0])!
+  const endGroup = board.find((g) => g.cards.includes(cards[0]))!
+  const endIndices = cards.map((id) => endGroup.cards.indexOf(id))
+  const minIndex = Math.min(...endIndices)
+  const maxIndex = Math.max(...endIndices)
+  const anchorId = endGroup.cards[minIndex]
+  const start = position(previous, anchorId) ?? position(previous, cards[0])
+  const end = position(board, anchorId)!
   const targets = cards.map((id) =>
     view.querySelector<HTMLElement>('[data-review-card="' + id + '"]')!,
   )
-  const landing = targets[0].getBoundingClientRect()
+  const anchorTarget = view.querySelector<HTMLElement>('[data-review-card="' + anchorId + '"]')!
+  const landing = anchorTarget.getBoundingClientRect()
   const viewport = view.getBoundingClientRect()
   const railRect = rail?.getBoundingClientRect() ?? null
-  const firstIndex = end.group.cards.indexOf(cards[0])
-  const slotOffsets = cards.map((id) => {
-    const idx = end.group.cards.indexOf(id)
-    return Math.max(0, idx - firstIndex) * CARD_STEP
-  })
-  const packetLogicalHeight = (slotOffsets.at(-1) ?? 0) + CARD_HEIGHT
+  const slotOffsets = endIndices.map((idx) => Math.max(0, idx - minIndex) * CARD_STEP)
+  const isContiguous = maxIndex - minIndex + 1 === cards.length
+  const packetLogicalHeight = (maxIndex - minIndex) * CARD_STEP + CARD_HEIGHT
   const size = { width: CARD_WIDTH * scale, height: packetLogicalHeight * scale }
   const to: Point = { x: landing.left, y: landing.top }
   const screen = (p: Point): Point => ({
@@ -136,6 +139,7 @@ export function replayMotion(
 
   const packet = document.createElement('div')
   packet.dataset.replayPacket = ''
+  if (!isContiguous) packet.dataset.noncontiguous = ''
   packet.setAttribute('aria-hidden', 'true')
   Object.assign(packet.style, {
     position: 'absolute',

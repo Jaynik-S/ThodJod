@@ -382,4 +382,36 @@ describe('replayMotion', () => {
     expect(match).not.toBeNull()
     expect(Number(match![2])).toBe(80)
   })
+
+  it('places noncontiguous incoming cards [0, 4] wrapping [1, 2, 3] into exact slots without jumps', () => {
+    const previous: Group[] = [{ x: 240, y: 120, cards: [1, 2, 3] }]
+    const board: Group[] = [{ x: 240, y: 120, cards: [0, 1, 2, 3, 4] }]
+    const scene = setupScene({
+      previous,
+      board,
+      cards: [0, 4],
+      played: true,
+      scale: 1,
+      railRect: { left: 0, top: 580, width: 1000, height: 140 },
+      handOrigins: {
+        0: { left: 260, top: 610 },
+        4: { left: 420, top: 610 },
+      },
+    })
+    restores.push(scene.restore)
+
+    expect(scene.packet.dataset.noncontiguous).toBe('')
+    expect(scene.packet.children).toHaveLength(2)
+    // Card 0 sits at top: 0px, card 4 sits at top: 4 * CARD_STEP inside the packet.
+    expect(scene.packet.children[0].style.top).toBe('0px')
+    expect(scene.packet.children[1].style.top).toBe(`${4 * CARD_STEP}px`)
+    // Final packet frame lands exactly at card 0's screen position (x=240, y=80+120=200).
+    expect(scene.packet.animations[0].frames.at(-1)!.transform).toBe('translate(240px,200px) scale(1)')
+    // Wrapped stationary cards [1, 2, 3] shift down smoothly by CARD_STEP.
+    for (const id of [1, 2, 3]) {
+      expect(scene.cardEls.get(id)!.animations[0].frames[0].transform).toBe(
+        `translate(0px,${-CARD_STEP}px)`,
+      )
+    }
+  })
 })
