@@ -22,7 +22,7 @@ describe('HowToPlayDialog', () => {
     expect(html).toContain('Add 1 card')
     expect(html).toContain('Play a new set')
     expect(html).toContain('Draw 1 card')
-    expect(html).toContain('Right-click-drag')
+    expect(html).toContain('Shift+drag')
     expect(html).toContain('Locate')
     expect(html).toContain('Replay')
     expect(html).toContain('3 resets')

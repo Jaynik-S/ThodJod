@@ -403,7 +403,11 @@ test('themes are personal and survive rejoining without disturbing a selected ca
   // Check the lifted cards and their corner badges against the controls and scroll clip.
   const cards = hand.locator('[data-card]')
   for (const index of [2, 3, 4]) await cards.nth(index).click()
-  for (const [width, height] of [[1440, 900], [1024, 700], [375, 667]]) {
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 700],
+    [375, 667],
+  ]) {
     await guest.setViewportSize({ width, height })
     await cards.nth(3).hover()
     await expect(hand.getByRole('heading', { name: 'Your turn' })).toBeInViewport({ ratio: 1 })
@@ -468,7 +472,9 @@ test('Golden Hour plays once, Slow Pour loops in the lobby and gameplay stops mu
         const log = document.documentElement.dataset
         const label = Math.round(this.buffer.duration) + (this.loop ? ' loop' : ' once')
         log.tracks = (log.tracks ?? '') + label + '/'
-        this.addEventListener('ended', () => { log.stopped = label })
+        this.addEventListener('ended', () => {
+          log.stopped = label
+        })
       }
       start.apply(this, args)
     }
@@ -1429,7 +1435,7 @@ test('Miss Review splits the board before dropping a card and shows a clean game
   await host.close()
 })
 
-test('right-drag selects touched stacks and moves them as a single draft edit', async ({
+test('shift-drag selects touched stacks and moves them as a single draft edit', async ({
   browser,
 }) => {
   const page = await restore(browser, boxes)
@@ -1456,20 +1462,42 @@ test('right-drag selects touched stacks and moves them as a single draft edit', 
   async function select(p: Page) {
     // Start inside the singleton and catch just the bottom card of the adjacent stack.
     await point(p, 280, 944)
-    await p.mouse.down({ button: 'right' })
+    await p.keyboard.down('Shift')
+    await p.mouse.down()
     await point(p, 230, 921)
-    await p.mouse.up({ button: 'right' })
+    await p.mouse.up()
+    await p.keyboard.up('Shift')
   }
+  // Right-click drag no longer selects stacks and normal contextmenu is not suppressed.
+  await point(page, 280, 944)
+  await page.mouse.down({ button: 'right' })
+  await point(page, 230, 921)
+  await page.mouse.up({ button: 'right' })
+  await expect(selected(page)).toHaveCount(0)
+  const contextMenuPrevented = await board(page).evaluate((el) => {
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+    el.dispatchEvent(ev)
+    return ev.defaultPrevented
+  })
+  expect(contextMenuPrevented).toBe(false)
+
   await select(other)
   await expect(selected(other)).toHaveCount(0)
   await select(page)
   await expect(selected(page)).toHaveCount(2)
   await expect(board(page).locator('[aria-pressed=true]')).toHaveCount(5)
   await expect(selected(other)).toHaveCount(0)
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('')
   await point(page, 380, 910)
   await page.mouse.down()
   await page.mouse.up()
   await expect(selected(page)).toHaveCount(0)
+  // Pressing Escape clears an idle stack selection.
+  await select(page)
+  await expect(selected(page)).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(selected(page)).toHaveCount(0)
+  // Pressing Escape mid-drag cancels the group move without mutating the board.
   await select(page)
   await point(page, 198, 916)
   await page.mouse.down()

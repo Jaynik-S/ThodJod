@@ -159,7 +159,7 @@ export function HowToPlayDialog({ onClose }: { onClose: () => void }) {
               <div className={styles.tipRow}>
                 <dt className={styles.tipLabel}>Multi-select</dt>
                 <dd className={styles.tipBody}>
-                  <strong>Right-click-drag</strong> (desktop) to move multiple stacks together.
+                  <strong>Shift+drag</strong> (desktop) to move multiple stacks together.
                 </dd>
               </div>
               <div className={styles.tipRow}>

@@ -44,7 +44,7 @@ A **same-rank set** has three or four cards in different suits. A **same-suit ru
 | On your turn | What to do |
 | --- | --- |
 | **Open a stack** | Select three cards in any order and choose **Play**. |
-| **Rearrange the table** | Drag a card and everything below it, or click the card and then its destination. Aim at the top edge to prepend or the bottom card to append. Right-drag to lasso and move multiple stacks together. |
+| **Rearrange the table** | Drag a card and everything below it, or click the card and then its destination. Aim at the top edge to prepend or the bottom card to append. Shift+drag to lasso and move multiple stacks together. |
 | **Change your mind** | **Undo** steps back through 40 edits. **Reset turn** restores the turn-start board. |
 | **Finish your turn** | Play one hand card onto a stack, lay a new trio, or **Draw 1**. Plays require a valid board; drawing keeps valid edits or restores the starting board if any stack is invalid. |
 

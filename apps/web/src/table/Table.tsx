@@ -597,7 +597,7 @@ export function Table({
   // Start pointer press on a board card
   const handleBoardCardPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>, group: Group, cardId: number, cardIndex: number) => {
-      if (e.button !== 0 || !controls.canManipulate) return
+      if (e.button !== 0 || e.shiftKey || !controls.canManipulate) return
       const rect = e.currentTarget.getBoundingClientRect()
       setDrag({
         kind: 'board',
@@ -687,7 +687,7 @@ export function Table({
   const handleBoardCardClick = useCallback(
     (e: ReactMouseEvent<HTMLButtonElement>, group: Group, cardId: number, cardIndex: number) => {
       e.stopPropagation()
-      if (suppressClickRef.current || !controls.canManipulate) return
+      if (suppressClickRef.current || e.shiftKey || !controls.canManipulate) return
       clearStacks()
 
       const targetGroupId = group.cards[0]!
@@ -887,9 +887,6 @@ export function Table({
           data-selecting={selection?.box ? true : undefined}
           data-moving={selection?.delta ? true : undefined}
           {...handlers}
-          onContextMenu={(e) => {
-            if (controls.canManipulate && e.button === 2) e.preventDefault()
-          }}
         >
           <div className={styles.boardViewport} ref={boardViewportRef}>
             <div
@@ -910,7 +907,7 @@ export function Table({
                 }}
                 onClick={handleBoardBackgroundClick}
                 aria-label="Card table play area"
-                title={controls.canManipulate ? 'Right-drag to select whole stacks' : undefined}
+                title={controls.canManipulate ? 'Shift+drag to select whole stacks' : undefined}
               >
                 {selection?.box && (
                   <div
