@@ -61,18 +61,22 @@ export function replayMotion(
     y: to.y + (p.y - end.y) * scale,
   })
 
-  const rawOrigins = cards.map((id) =>
-    rail?.querySelector<HTMLElement>('[data-origin="' + id + '"]')?.getBoundingClientRect() ?? null,
+  const rawOrigins = cards.map(
+    (id) =>
+      rail?.querySelector<HTMLElement>('[data-origin="' + id + '"]')?.getBoundingClientRect() ??
+      null,
   )
   const clampedOrigins = rawOrigins.map((rect) =>
-    rect && railRect ? clampOriginToRect(rect, railRect) : rect ? { x: rect.left, y: rect.top } : null,
+    rect && railRect
+      ? clampOriginToRect(rect, railRect)
+      : rect
+        ? { x: rect.left, y: rect.top }
+        : null,
   )
   const validOriginRects = rawOrigins.filter((r): r is DOMRect => r !== null)
   const hasHandOrigin = !start && validOriginRects.length > 0
   const originScale =
-    hasHandOrigin && validOriginRects[0].width > 0
-      ? validOriginRects[0].width / CARD_WIDTH
-      : scale
+    hasHandOrigin && validOriginRects[0].width > 0 ? validOriginRects[0].width / CARD_WIDTH : scale
 
   let from: Point
   if (start) {
@@ -92,19 +96,21 @@ export function replayMotion(
       const minY = Math.min(...validPoints.map((p) => p.y))
       from = {
         x: clamp(avgX, viewport.left, viewport.right - size.width),
-        y: minY,
+        y: Math.min(minY, railRect!.bottom - size.height * LIFT_SCALE),
       }
     }
   } else {
     // Public entry (no private hand rail): start visibly at the bottom edge of the felt.
-    const baseEntryY = Math.max(viewport.top, viewport.bottom - size.height)
-    const entryY =
-      to.y + size.height > viewport.bottom - 20
-        ? Math.min(viewport.bottom - size.height * 0.5, to.y + Math.min(36, size.height * 0.4))
-        : baseEntryY
+    const bottom = viewport.bottom - size.height
+    // Give a bottom-row play room to glide sideways from the public edge.
+    const offset = to.x < viewport.left + viewport.width / 2 ? 1 : -1
     from = {
-      x: clamp(to.x, viewport.left, viewport.right - size.width),
-      y: Math.max(viewport.top, entryY),
+      x: clamp(
+        to.x + (Math.abs(bottom - to.y) < 48 ? offset * size.width * 1.5 : 0),
+        viewport.left,
+        viewport.right - size.width,
+      ),
+      y: Math.max(viewport.top, bottom),
     }
   }
 
@@ -114,7 +120,12 @@ export function replayMotion(
     width: viewport.width,
     height: (railRect ? railRect.bottom : viewport.bottom) - viewport.top,
   }
-  const path = replayPath(from, to, pathBounds)
+  // Prefer a clear path. In a boxed-in layout the raised packet can
+  // pass over its neighbours without breaking the drag.
+  const obstacles = board
+    .filter((g) => g !== endGroup && !g.cards.some((id) => start?.group.cards.includes(id)))
+    .map((g) => ({ ...screen(g), width: size.width, height: groupHeight(g.cards.length) * scale }))
+  const path = replayPath(from, to, size, obstacles, pathBounds) ?? [from, to]
   const animations: Animation[] = []
 
   function animate(
@@ -122,8 +133,9 @@ export function replayMotion(
     frames: Keyframe[],
     easing = 'cubic-bezier(0.25, 0.08, 0.25, 1)',
     delay = 0,
+    duration = TRAVEL - delay,
   ) {
-    const a = el.animate(frames, { delay, duration: Math.max(1, TRAVEL - delay), easing, fill: 'both' })
+    const a = el.animate(frames, { delay, duration, easing, fill: 'both' })
     a.pause()
     animations.push(a)
   }
@@ -173,12 +185,10 @@ export function replayMotion(
       const dy = (origin.y - from.y) / gatherScale - slotOffsets[i]
       animate(
         copy,
-        [
-          { transform: `translate(${dx}px,${dy}px) scale(${relScale})` },
-          { transform: 'none', offset: GATHER_RATIO },
-          { transform: 'none' },
-        ],
-        'cubic-bezier(0.22, 0.85, 0.36, 1)',
+        [{ transform: `translate(${dx}px,${dy}px) scale(${relScale})` }, { transform: 'none' }],
+        'ease-in-out',
+        0,
+        gather,
       )
     }
   })
@@ -231,7 +241,6 @@ export function replayMotion(
     const clamped = Math.max(0, Math.min(time, TRAVEL))
     const arrived = time >= TRAVEL
     packet.hidden = arrived
-    packet.style.visibility = arrived ? 'hidden' : ''
     for (const el of targets) el.style.visibility = arrived ? '' : 'hidden'
     for (const a of animations) a.currentTime = clamped
   }

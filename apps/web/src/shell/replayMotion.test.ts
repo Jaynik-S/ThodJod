@@ -132,10 +132,11 @@ function setupScene({
   boardOffset?: { x: number; y: number }
 }) {
   const originalDocument = globalThis.document
-  ;(globalThis as unknown as { document: { createElement: (tag: string) => FakeElement } }).document =
-    {
-      createElement: (tag: string) => new FakeElement(tag),
-    }
+  ;(
+    globalThis as unknown as { document: { createElement: (tag: string) => FakeElement } }
+  ).document = {
+    createElement: (tag: string) => new FakeElement(tag),
+  }
 
   const root = new FakeElement('div', { left: 0, top: 0, width: 1000, height: 760 })
   const view = new FakeElement('div', viewportRect)
@@ -259,6 +260,25 @@ describe('replayMotion', () => {
     expect(scene.packet.animations[0].cancelled).toBe(true)
     expect(scene.cardEls.get(2)!.style.visibility).toBe('')
     expect(scene.root.children).toHaveLength(0)
+  })
+
+  it('crosses an impassable wall above the cards without fading or holding at either end', () => {
+    const wall = { x: 300, y: 0, cards: Array.from({ length: 17 }, (_, i) => i + 10) }
+    const scene = setupScene({
+      previous: [wall, { x: 100, y: 120, cards: [1] }],
+      board: [wall, { x: 500, y: 120, cards: [1] }],
+      cards: [1],
+      played: false,
+    })
+    restores.push(scene.restore)
+    const [flight] = scene.packet.animations
+    expect(flight.frames).toEqual([
+      { transform: 'translate(100px,200px) scale(1)' },
+      { transform: 'translate(500px,200px) scale(1)' },
+    ])
+    scene.motion.seek(TRAVEL / 2)
+    expect(scene.packet.hidden).toBe(false)
+    expect(flight.currentTime).toBe(TRAVEL / 2)
   })
 
   it('lifts a single card from its exact hand origin and scale', () => {
@@ -406,7 +426,9 @@ describe('replayMotion', () => {
     expect(scene.packet.children[0].style.top).toBe('0px')
     expect(scene.packet.children[1].style.top).toBe(`${4 * CARD_STEP}px`)
     // Final packet frame lands exactly at card 0's screen position (x=240, y=80+120=200).
-    expect(scene.packet.animations[0].frames.at(-1)!.transform).toBe('translate(240px,200px) scale(1)')
+    expect(scene.packet.animations[0].frames.at(-1)!.transform).toBe(
+      'translate(240px,200px) scale(1)',
+    )
     // Wrapped stationary cards [1, 2, 3] shift down smoothly by CARD_STEP.
     for (const id of [1, 2, 3]) {
       expect(scene.cardEls.get(id)!.animations[0].frames[0].transform).toBe(

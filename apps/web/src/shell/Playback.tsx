@@ -5,8 +5,6 @@ import { BoardCardBodyArt, HandCardFaceArt, SuitIcon } from '../table/CardArt'
 import {
   BOARD_WIDTH,
   CARD_STEP,
-  CARD_WIDTH,
-  MIN_BOARD_SCALE,
   cardShortLabel,
   computeBoardLogicalHeight,
   computeBoardScale,
@@ -73,10 +71,7 @@ export function Playback({
       ),
     [start, steps],
   )
-  const scale = Math.min(
-    computeBoardScale(size.width, 0),
-    Math.max(MIN_BOARD_SCALE, size.height / height),
-  )
+  const scale = Math.min(computeBoardScale(size.width, 0), size.height / height)
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([{ contentRect }]) => {
       setSize({ width: contentRect.width, height: contentRect.height })
@@ -120,19 +115,6 @@ export function Playback({
     const view = viewport.current!
     const action = current ?? next
     if (!action || !size.width) return
-    // An unusually deep or wide table can exceed the visible viewport.
-    // Reveal offscreen moves along both axes without disturbing normal boards.
-    if (view.scrollHeight > view.clientHeight || view.scrollWidth > view.clientWidth) {
-      const group = board.find((g) => g.cards.includes(action.cards[0])) ?? action.target
-      const top = group.y * scale
-      const bottom = top + groupHeight(group.cards.length) * scale
-      const left = group.x * scale
-      const right = left + CARD_WIDTH * scale
-      if (top < view.scrollTop) view.scrollTop = top
-      else if (bottom > view.scrollTop + size.height) view.scrollTop = bottom - size.height
-      if (left < view.scrollLeft) view.scrollLeft = left
-      else if (right > view.scrollLeft + size.width) view.scrollLeft = right - size.width
-    }
     const rail = handRef.current
     const fromHand = current?.played ? current : next?.played ? next : null
     if (fromHand)
@@ -141,8 +123,6 @@ export function Playback({
         ?.scrollIntoView({ inline: 'center', block: 'nearest' })
     if (!current) return
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let lastViewScrollTop = view.scrollTop
-    let lastViewScrollLeft = view.scrollLeft
     let lastRailScrollLeft = rail?.scrollLeft ?? 0
     const refresh = () => {
       active.current?.dispose()
@@ -152,23 +132,15 @@ export function Playback({
       active.current = replayMotion(root.current!, view, rail, previous, current, scale)
       active.current.seek(time)
     }
-    const onViewScroll = () => {
-      if (view.scrollTop === lastViewScrollTop && view.scrollLeft === lastViewScrollLeft) return
-      lastViewScrollTop = view.scrollTop
-      lastViewScrollLeft = view.scrollLeft
-      refresh()
-    }
     const onRailScroll = () => {
       if (!rail || rail.scrollLeft === lastRailScrollLeft) return
       lastRailScrollLeft = rail.scrollLeft
       refresh()
     }
     refresh()
-    view.addEventListener('scroll', onViewScroll)
     rail?.addEventListener('scroll', onRailScroll)
     preference.addEventListener('change', refresh)
     return () => {
-      view.removeEventListener('scroll', onViewScroll)
       rail?.removeEventListener('scroll', onRailScroll)
       preference.removeEventListener('change', refresh)
       active.current?.dispose()
