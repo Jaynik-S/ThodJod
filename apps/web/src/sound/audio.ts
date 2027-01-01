@@ -23,9 +23,22 @@ export type Stroke = readonly [
   bend?: number,
 ]
 
+type ChimeTone = {
+  delay: number
+  hz: number
+  attack: number
+  duration: number
+  tauMs: number
+  weight: number
+  partials: readonly (readonly [ratio: number, weight: number, damping: number])[]
+  bodyNoise?: { hz: number; q: number; weight: number; attack: number; release: number }
+}
+
+type Chime = { tones: readonly ChimeTone[]; lpfHz: number }
+
 export type SoundCue = {
   readonly level: number
-  readonly score: readonly Stroke[]
+  readonly score: readonly Stroke[] | Chime
 }
 
 export const SOUND_CUES = {
@@ -91,22 +104,65 @@ export const SOUND_CUES = {
     ],
   },
   low: {
-    // Round 4 Option 3 — Muted key
-    level: 0.76,
-    score: [
-      [0, 85, 181, 'key', 277],
-      [0, 81, 154, 'felt', 319, 0.49],
-    ],
+    // Terminal glass ting
+    level: 0.9,
+    score: {
+      lpfHz: 1680,
+      tones: [
+        {
+          delay: 0,
+          hz: 523.25,
+          attack: 22,
+          duration: 640,
+          tauMs: 210,
+          weight: 1.0,
+          partials: [
+            [1, 1.0, 1.0],
+            [2.0, 0.2, 2.3],
+            [2.98, 0.06, 4.2],
+          ],
+
+          bodyNoise: { hz: 980, q: 2.2, weight: 0.025, attack: 16, release: 52 },
+        },
+      ],
+    },
   },
   grace: {
-    // Final Two Option 1 — Double heartbeat
-    level: 0.82,
-    score: [
-      [0, 65, 177, 'key', 165],
-      [0, 69, 138, 'cork', 285, 0.36],
-      [192, 61, 185, 'key', 185, 0.76],
-      [193, 66, 151, 'felt', 325, 0.33],
-    ],
+    // Gate pair
+    level: 0.98,
+    score: {
+      lpfHz: 1480,
+      tones: [
+        {
+          delay: 0,
+          hz: 392.0,
+          attack: 24,
+          duration: 480,
+          tauMs: 175,
+          weight: 0.92,
+          partials: [
+            [1, 1.0, 1.0],
+            [2.0, 0.24, 2.2],
+            [2.76, 0.05, 3.8],
+          ],
+
+          bodyNoise: { hz: 680, q: 2.0, weight: 0.024, attack: 18, release: 55 },
+        },
+        {
+          delay: 195,
+          hz: 293.66,
+          attack: 28,
+          duration: 510,
+          tauMs: 205,
+          weight: 1.0,
+          partials: [
+            [1, 1.0, 1.0],
+            [2.0, 0.26, 1.9],
+            [3.0, 0.06, 3.4],
+          ],
+        },
+      ],
+    },
   },
   extend: {
     // Round 4 Option 3 — Smooth renewal
@@ -247,7 +303,9 @@ function addLayer(out: Float32Array, stroke: Stroke, seed: number) {
     phase += ((TAU * hz) / SAMPLE_RATE) * (1 + (bend - 1) * ease(t))
     for (const [ratio, weight, damping] of modes) {
       voice[i]! +=
-        weight * Math.sin(phase * ratio) * Math.exp((-damping * Math.max(0, i - rise)) / releaseSamples)
+        weight *
+        Math.sin(phase * ratio) *
+        Math.exp((-damping * Math.max(0, i - rise)) / releaseSamples)
     }
     power += voice[i]! ** 2
   }
@@ -259,7 +317,92 @@ function addLayer(out: Float32Array, stroke: Stroke, seed: number) {
   }
 }
 
-export function renderScoreSamples(score: readonly Stroke[]): Float32Array {
+function addChimeTone(out: Float32Array, tone: ChimeTone, seed: number) {
+  const offset = samples(tone.delay)
+  const rise = Math.max(1, samples(tone.attack))
+  const total = samples(tone.duration)
+  const tailFade = Math.min(samples(82), Math.max(1, Math.floor((total - rise) * 0.25)))
+  const tauSec = tone.tauMs / 1000
+  const w = tone.weight
+
+  for (let i = 0; i < total; i++) {
+    const tSec = i / SAMPLE_RATE
+    const env =
+      i < rise
+        ? Math.pow(Math.sin(Math.PI * 0.5 * (i / rise)), 1.35)
+        : Math.exp(-(i - rise) / SAMPLE_RATE / tauSec)
+    const rem = total - 1 - i
+    const taper = rem < tailFade ? ease(rem / tailFade) : 1
+    let val = 0
+    const decaySec = Math.max(0, tSec - tone.attack / 1000)
+
+    for (const [ratio, pWeight, dampFactor] of tone.partials) {
+      const freq = tone.hz * ratio
+      const pDecay = Math.exp((-decaySec * (dampFactor - 1)) / tauSec)
+      val += pWeight * pDecay * Math.sin(TAU * freq * tSec)
+    }
+
+    if (offset + i < out.length) {
+      out[offset + i]! += val * env * taper * w
+    }
+  }
+
+  // Optional ultra-soft mallet puff filtered around tone.bodyNoise.hz
+  if (tone.bodyNoise) {
+    const bn = tone.bodyNoise
+    const bRise = Math.max(1, samples(bn.attack))
+    const bRel = Math.max(1, samples(bn.release))
+    const bLen = bRise + bRel
+    const c = 2 * Math.sin((Math.PI * bn.hz) / SAMPLE_RATE)
+    let low = 0,
+      band = 0
+    const scale = bn.weight / Math.sqrt(Math.max(0.0001, c * bn.q))
+    for (let i = 0; i < bLen; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const n = seed / 2147483648 - 1
+      low += c * band
+      band += c * (n - low - band / bn.q)
+      const x = i < bRise ? i / bRise : (bLen - 1 - i) / Math.max(1, bLen - 1 - bRise)
+      if (offset + i < out.length) {
+        out[offset + i]! += band * scale * Math.pow(ease(x), 1.6)
+      }
+    }
+  }
+}
+
+function renderChime(chime: Chime) {
+  const tailMs = 140
+  const endMs = Math.max(...chime.tones.map((t) => (t.delay || 0) + t.duration)) + tailMs
+  const length = samples(endMs)
+  const out = new Float32Array(length)
+
+  chime.tones.forEach((tone, i) =>
+    addChimeTone(out, tone, 42197 + i * 6151 + Math.round(tone.hz * 17)),
+  )
+
+  // Soft concourse diffuse reflections for gentle overhead space.
+  const dry = out.slice()
+  for (const [ms, level] of [
+    [37, 0.088],
+    [63, -0.056],
+    [97, 0.039],
+    [139, 0.022],
+  ] as const) {
+    const lag = samples(ms)
+    for (let i = lag; i < length; i++) out[i]! += level * dry[i - lag]!
+  }
+
+  // Smooth final 36 ms to exact zero after reflections.
+  const endFade = Math.min(samples(36), length)
+  for (let i = 0; i < endFade; i++) {
+    out[length - 1 - i]! *= ease(i / endFade)
+  }
+
+  return finishSamples(out, chime.lpfHz, 0.042, 0.015)
+}
+
+export function renderScoreSamples(score: SoundCue['score']): Float32Array {
+  if ('tones' in score) return renderChime(score)
   const durationMs = Math.max(...score.map(([d, a, r]) => d + a + r)) + 81
   const length = samples(durationMs)
   const out = new Float32Array(length)
@@ -277,9 +420,14 @@ export function renderScoreSamples(score: readonly Stroke[]): Float32Array {
     for (let i = lag; i < length; i++) out[i]! += level * dry[i - lag]!
   }
 
-  // Two cascaded Butterworth low-pass sections at 1.1 kHz remove residual high-frequency edge.
+  return finishSamples(out, 1100, 0.034, 0.0088)
+}
+
+function finishSamples(out: Float32Array, cutoffHz: number, peakLimit: number, rmsLimit: number) {
+  const length = out.length
+  // Two cascaded Butterworth low-pass sections.
   for (const q of [0.541196, 1.306563]) {
-    const k = Math.tan((Math.PI * 1100) / SAMPLE_RATE)
+    const k = Math.tan((Math.PI * cutoffHz) / SAMPLE_RATE)
     const norm = 1 / (1 + k / q + k * k)
     const b = k * k * norm
     const a1 = 2 * (k * k - 1) * norm
@@ -299,7 +447,7 @@ export function renderScoreSamples(score: readonly Stroke[]): Float32Array {
     }
   }
 
-  // Normalize loudest 100 ms to at most -41 dBFS RMS with extra peak headroom.
+  // Normalize loudest 100 ms to the cue family’s RMS limit with extra peak headroom.
   let peak = 0
   let sum = 0
   let max = 0
@@ -310,7 +458,7 @@ export function renderScoreSamples(score: readonly Stroke[]): Float32Array {
     max = Math.max(max, sum)
   }
   if (peak > 0 && max > 0) {
-    const gain = Math.min(0.034 / peak, 0.0088 / Math.sqrt(max / width))
+    const gain = Math.min(peakLimit / peak, rmsLimit / Math.sqrt(max / width))
     for (let i = 0; i < length; i++) out[i]! *= gain
   }
 

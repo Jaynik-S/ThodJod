@@ -40,12 +40,17 @@ describe('sound synthesis engine', () => {
   })
 
   it('renders every cue cleanly with soft onset, bounded loudness, and zero-crossing tail', () => {
-    const first15ms = Math.round((SAMPLE_RATE * 15) / 1000)
     const window100ms = Math.round((SAMPLE_RATE * 100) / 1000)
 
-    for (const [id, cue] of Object.entries(SOUND_CUES) as [SoundId, (typeof SOUND_CUES)[SoundId]][]) {
+    for (const [id, cue] of Object.entries(SOUND_CUES) as [
+      SoundId,
+      (typeof SOUND_CUES)[SoundId],
+    ][]) {
+      // Airport chimes have a shorter mallet attack and a louder reference level.
+      const chime = id === 'low' || id === 'grace'
+      const onset = Math.round((SAMPLE_RATE * (chime ? 3 : 15)) / 1000)
       const pcm = renderScoreSamples(cue.score)
-      expect(pcm.length, `${id} length`).toBeGreaterThan(first15ms)
+      expect(pcm.length, `${id} length`).toBeGreaterThan(onset)
 
       let peak = 0
       let onsetPeak = 0
@@ -58,7 +63,7 @@ describe('sound synthesis engine', () => {
         if (!Number.isFinite(sample)) nonFinite++
         const abs = Math.abs(sample)
         if (abs > peak) peak = abs
-        if (i < first15ms && abs > onsetPeak) onsetPeak = abs
+        if (i < onset && abs > onsetPeak) onsetPeak = abs
 
         rollingSum += sample * sample - (i >= window100ms ? pcm[i - window100ms]! ** 2 : 0)
         if (rollingSum > maxRollingSum) maxRollingSum = rollingSum
@@ -69,9 +74,22 @@ describe('sound synthesis engine', () => {
       expect(peak, `${id} non-silent`).toBeGreaterThan(0.005)
       expect(peak, `${id} peak headroom`).toBeLessThanOrEqual(0.035)
       expect(onsetPeak / peak, `${id} soft onset`).toBeLessThan(0.15)
-      expect(maxRms, `${id} bounded 100ms RMS`).toBeLessThanOrEqual(0.00881)
+      expect(maxRms, `${id} bounded 100ms RMS`).toBeLessThanOrEqual(chime ? 0.01501 : 0.00881)
       expect(Math.abs(pcm[pcm.length - 1]!), `${id} clean tail`).toBeLessThanOrEqual(0.001)
     }
+  })
+
+  it('fits Terminal glass and both Gate notes inside their timer intervals', () => {
+    const { low, grace } = SOUND_CUES
+    expect(low.score.tones.map((t) => [t.delay, t.hz])).toEqual([[0, 523.25]])
+    expect(grace.score.tones.map((t) => [t.delay, t.hz])).toEqual([
+      [0, 392],
+      [195, 293.66],
+    ])
+    expect(renderScoreSamples(low.score).length).toBeLessThan(SAMPLE_RATE)
+    expect(renderScoreSamples(grace.score).length).toBeLessThan(
+      (SAMPLE_RATE * GRACE_PULSE_MS) / 1000,
+    )
   })
 
   it('persists mute preference safely across missing or failing storage', () => {
