@@ -5,6 +5,7 @@ import { BoardCardBodyArt, HandCardFaceArt, SuitIcon } from '../table/CardArt'
 import {
   BOARD_WIDTH,
   CARD_STEP,
+  CARD_WIDTH,
   MIN_BOARD_SCALE,
   cardShortLabel,
   computeBoardLogicalHeight,
@@ -51,6 +52,8 @@ export function Playback({
   const range = useRef<HTMLInputElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const clock = useRef({ time: 0, until: total })
+  const phaseRef = useRef(0)
+  phaseRef.current = phase
   const active = useRef<ReturnType<typeof replayMotion> | null>(null)
   const incoming = useMemo(() => steps.filter((step) => step.played), [steps])
   const cards = incoming.flatMap((step) => step.cards)
@@ -83,12 +86,18 @@ export function Playback({
   }, [])
 
   function seek(time: number) {
-    clock.current.time = time
-    range.current!.value = String(Math.round(time))
-    const index = Math.floor((time + INTERVAL - LEAD) / INTERVAL)
+    const clamped = Math.max(0, Math.min(total, time))
+    clock.current.time = clamped
+    if (range.current) range.current.value = String(Math.round(clamped))
+    const index = Math.max(
+      0,
+      Math.min(steps.length, Math.floor((clamped + INTERVAL - LEAD) / INTERVAL)),
+    )
     setPhase(index)
-    setDone(time === total)
-    if (index === phase) active.current?.seek(time - (index - 1) * INTERVAL - LEAD)
+    setDone(clamped >= total)
+    if (index === phaseRef.current) {
+      active.current?.seek(clamped - (index - 1) * INTERVAL - LEAD)
+    }
   }
 
   useEffect(() => {
@@ -100,46 +109,67 @@ export function Playback({
       const t = Math.min(until, time + Math.max(0, Math.min(now - last, 100)) * speed)
       last = now
       seek(t)
-      if (t === until) setPlaying(false)
+      if (t >= until) setPlaying(false)
       else frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, speed, phase])
+  }, [playing, speed, total, steps.length])
 
   useLayoutEffect(() => {
     const view = viewport.current!
     const action = current ?? next
     if (!action || !size.width) return
-    // An unusually deep table can still exceed the readable height.
-    // Reveal only offscreen moves, leaving normal boards at the live origin.
-    if (view.scrollHeight > view.clientHeight) {
+    // An unusually deep or wide table can exceed the visible viewport.
+    // Reveal offscreen moves along both axes without disturbing normal boards.
+    if (view.scrollHeight > view.clientHeight || view.scrollWidth > view.clientWidth) {
       const group = board.find((g) => g.cards.includes(action.cards[0])) ?? action.target
       const top = group.y * scale
       const bottom = top + groupHeight(group.cards.length) * scale
+      const left = group.x * scale
+      const right = left + CARD_WIDTH * scale
       if (top < view.scrollTop) view.scrollTop = top
       else if (bottom > view.scrollTop + size.height) view.scrollTop = bottom - size.height
+      if (left < view.scrollLeft) view.scrollLeft = left
+      else if (right > view.scrollLeft + size.width) view.scrollLeft = right - size.width
     }
+    const rail = handRef.current
     const fromHand = current?.played ? current : next?.played ? next : null
     if (fromHand)
-      handRef.current
+      rail
         ?.querySelector('[data-origin="' + fromHand.cards[0] + '"]')
         ?.scrollIntoView({ inline: 'center', block: 'nearest' })
     if (!current) return
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let lastViewScrollTop = view.scrollTop
+    let lastViewScrollLeft = view.scrollLeft
+    let lastRailScrollLeft = rail?.scrollLeft ?? 0
     const refresh = () => {
       active.current?.dispose()
       active.current = null
       const time = clock.current.time - (phase - 1) * INTERVAL - LEAD
       if (preference.matches) return
-      active.current = replayMotion(root.current!, view, handRef.current, previous, current, scale)
+      active.current = replayMotion(root.current!, view, rail, previous, current, scale)
       active.current.seek(time)
     }
+    const onViewScroll = () => {
+      if (view.scrollTop === lastViewScrollTop && view.scrollLeft === lastViewScrollLeft) return
+      lastViewScrollTop = view.scrollTop
+      lastViewScrollLeft = view.scrollLeft
+      refresh()
+    }
+    const onRailScroll = () => {
+      if (!rail || rail.scrollLeft === lastRailScrollLeft) return
+      lastRailScrollLeft = rail.scrollLeft
+      refresh()
+    }
     refresh()
-    view.addEventListener('scroll', refresh)
+    view.addEventListener('scroll', onViewScroll)
+    rail?.addEventListener('scroll', onRailScroll)
     preference.addEventListener('change', refresh)
     return () => {
-      view.removeEventListener('scroll', refresh)
+      view.removeEventListener('scroll', onViewScroll)
+      rail?.removeEventListener('scroll', onRailScroll)
       preference.removeEventListener('change', refresh)
       active.current?.dispose()
       active.current = null
