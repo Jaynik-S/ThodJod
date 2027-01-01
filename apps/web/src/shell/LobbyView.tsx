@@ -30,6 +30,7 @@ import { FaultLineMark } from './BrandMark'
 import { SoundToggle } from './SoundToggle'
 import { roomLink } from '../roomLinks'
 import { MAX_PLAYERS, copyToClipboard, formatTimerSummary } from './utils'
+import { APP_VERSION } from './version'
 import styles from './LobbyView.module.css'
 
 type LobbyViewProps = {
@@ -394,6 +395,10 @@ export function LobbyView({
             </div>
           </section>
         </div>
+
+        <span className={styles.version} aria-label={`Version ${APP_VERSION}`}>
+          {APP_VERSION}
+        </span>
       </main>
     </div>
   )

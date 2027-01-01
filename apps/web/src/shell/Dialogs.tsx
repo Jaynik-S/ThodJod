@@ -23,6 +23,7 @@ import {
   type RoomView,
 } from '@thodjod/shared'
 import { copyToClipboard, ordinal } from './utils'
+import { APP_VERSION } from './version'
 import styles from './Dialogs.module.css'
 
 import { TimerSettings } from './TimerSettings'
@@ -558,6 +559,12 @@ export function MenuDrawer({
               </p>
             )}
           </section>
+
+          {!isLobby && (
+            <p className={styles.drawerVersion} aria-label={`Version ${APP_VERSION}`}>
+              {APP_VERSION}
+            </p>
+          )}
         </div>
       </div>
     </div>
